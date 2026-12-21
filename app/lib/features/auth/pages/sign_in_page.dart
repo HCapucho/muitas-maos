@@ -58,10 +58,11 @@ class _SignInViewState extends State<_SignInView> {
   Widget build(BuildContext context) {
     final from = widget.from;
     return AuthScaffold(
+      animatedBrand: true,
       title: 'Entrar',
       subtitle: from != null && from.startsWith('/convite/')
           ? 'Entre ou crie sua conta para aceitar o convite.'
-          : null,
+          : 'Cuidar fica leve quando é de muitas mãos.',
       child: AutofillGroup(
         child: Form(
           key: _formKey,

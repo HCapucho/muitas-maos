@@ -1,0 +1,13 @@
+# Gera os ícones do app. Rodar: fvm dart pub global run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: "assets/brand/icon/app_icon.png"
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#FBF5E8"
+  adaptive_icon_foreground: "assets/brand/icon/app_icon_foreground.png"
+  web:
+    generate: true
+    image_path: "assets/brand/icon/app_icon.png"
+    background_color: "#FBF5E8"
+    theme_color: "#185F62"

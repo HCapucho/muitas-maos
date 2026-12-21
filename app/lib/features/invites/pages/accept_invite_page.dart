@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/state/submit_status.dart';
+import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../cubit/accept_invite_cubit.dart';
 import '../data/invites_repository.dart';
 
@@ -20,7 +22,10 @@ class AcceptInvitePage extends StatelessWidget {
       child: BlocConsumer<AcceptInviteCubit, AcceptInviteState>(
         listenWhen: (previous, current) =>
             current.status == SubmitStatus.success,
-        listener: (context, state) {
+        listener: (context, state) async {
+          // Lets the logo animation finish before moving on.
+          await Future<void>.delayed(const Duration(milliseconds: 1600));
+          if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Convite aceito. Agora vocês cuidam juntos.'),
@@ -28,30 +33,38 @@ class AcceptInvitePage extends StatelessWidget {
           );
           context.go('/pessoas/${state.careRecipientId}');
         },
-        builder: (context, state) => Scaffold(
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: state.status == SubmitStatus.failure
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          state.errorMessage ??
-                              'Não foi possível aceitar o convite.',
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 24),
-                        FilledButton(
-                          onPressed: () => context.go('/'),
-                          child: const Text('Ir para o início'),
-                        ),
-                      ],
-                    )
-                  : const CircularProgressIndicator(),
+        builder: (context, state) {
+          final theme = Theme.of(context);
+          if (state.status == SubmitStatus.failure) {
+            return Scaffold(
+              body: EmptyState(
+                title: 'Convite não encontrado',
+                message:
+                    state.errorMessage ??
+                    'Peça um link novo para quem convidou você.',
+                action: 'Ir para o início',
+                onAction: () => context.go('/'),
+              ),
+            );
+          }
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AnimatedBrandMark(height: 120),
+                  const SizedBox(height: 28),
+                  Text(
+                    state.status == SubmitStatus.success
+                        ? 'Agora vocês cuidam juntos'
+                        : 'Aceitando o convite',
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

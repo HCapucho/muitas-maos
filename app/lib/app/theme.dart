@@ -1,29 +1,263 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Warm palette, away from the usual clinic blue.
-abstract final class AppTheme {
-  static const _seed = Color(0xFFB4532A);
-  static const _background = Color(0xFFFBF6F1);
+/// Colors from the logo.
+abstract final class AppColors {
+  static const teal = Color(0xFF185F62);
+  static const tealDeep = Color(0xFF0F4446);
+  static const orange = Color(0xFFD3702D);
+  static const peach = Color(0xFFED9C58);
+  static const cream = Color(0xFFFBF5E8);
+  static const sand = Color(0xFFF3E7D3); // soft fills on cream
+  static const line = Color(0xFFE8DAC2); // warm borders instead of grey shadows
+  static const ink = Color(0xFF22302F); // text
+  static const inkSoft = Color(0xFF5E6B69); // secondary text
+  static const white = Color(0xFFFFFFFF);
 
-  static final light = ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: _seed),
-    scaffoldBackgroundColor: _background,
-    appBarTheme: const AppBarTheme(backgroundColor: _background),
-    inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(),
-      filled: true,
-      fillColor: Colors.white,
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-    ),
-    cardTheme: const CardThemeData(
-      elevation: 0,
-      color: Colors.white,
-      margin: EdgeInsets.only(bottom: 8),
-    ),
-  );
+  /// Colors used for people (avatars), in the logo order.
+  static const people = [teal, orange, peach];
+}
+
+/// Corner radii by level: page blocks > cards > controls.
+abstract final class AppRadius {
+  static const block = 28.0;
+  static const card = 20.0;
+  static const control = 14.0;
+}
+
+abstract final class AppTheme {
+  static const _font = 'Nunito';
+
+  static final light = _build();
+
+  static ThemeData _build() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.teal,
+      primary: AppColors.teal,
+      onPrimary: AppColors.white,
+      secondary: AppColors.orange,
+      onSecondary: AppColors.white,
+      tertiary: AppColors.peach,
+      surface: AppColors.cream,
+      onSurface: AppColors.ink,
+      onSurfaceVariant: AppColors.inkSoft,
+      outline: AppColors.line,
+      outlineVariant: AppColors.line,
+    );
+
+    // Type scale: one family (Nunito), weight does the hierarchy.
+    const text = TextTheme(
+      displaySmall: TextStyle(
+        fontSize: 34,
+        height: 1.1,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.5,
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 28,
+        height: 1.15,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.3,
+      ),
+      headlineSmall: TextStyle(
+        fontSize: 24,
+        height: 1.2,
+        fontWeight: FontWeight.w800,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 20,
+        height: 1.25,
+        fontWeight: FontWeight.w700,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 17,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+      ),
+      titleSmall: TextStyle(
+        fontSize: 15,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 16,
+        height: 1.45,
+        fontWeight: FontWeight.w500,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 15,
+        height: 1.45,
+        fontWeight: FontWeight.w500,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 13,
+        height: 1.4,
+        fontWeight: FontWeight.w500,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 16,
+        height: 1.2,
+        fontWeight: FontWeight.w700,
+      ),
+      labelMedium: TextStyle(
+        fontSize: 14,
+        height: 1.2,
+        fontWeight: FontWeight.w700,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 12,
+        height: 1.2,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+    );
+
+    return ThemeData(
+      colorScheme: scheme,
+      fontFamily: _font,
+      textTheme: text.apply(
+        fontFamily: _font,
+        bodyColor: AppColors.ink,
+        displayColor: AppColors.ink,
+      ),
+      scaffoldBackgroundColor: AppColors.cream,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.cream,
+        foregroundColor: AppColors.ink,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          fontFamily: _font,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          color: AppColors.ink,
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 18,
+        ),
+        labelStyle: const TextStyle(
+          color: AppColors.inkSoft,
+          fontWeight: FontWeight.w600,
+        ),
+        floatingLabelStyle: const TextStyle(
+          color: AppColors.teal,
+          fontWeight: FontWeight.w700,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderSide: const BorderSide(color: AppColors.teal, width: 2),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(54),
+          shape: controlShape,
+          textStyle: const TextStyle(
+            fontFamily: _font,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(54),
+          shape: controlShape,
+          side: const BorderSide(color: AppColors.line, width: 1.5),
+          foregroundColor: AppColors.teal,
+          textStyle: const TextStyle(
+            fontFamily: _font,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.teal,
+          textStyle: const TextStyle(
+            fontFamily: _font,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: AppColors.white,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: AppColors.line),
+        ),
+      ),
+      chipTheme: const ChipThemeData(
+        backgroundColor: AppColors.sand,
+        side: BorderSide.none,
+        shape: StadiumBorder(),
+        labelStyle: TextStyle(
+          fontFamily: _font,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ink,
+        ),
+        padding: EdgeInsets.symmetric(horizontal: 4),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.tealDeep,
+        contentTextStyle: const TextStyle(
+          fontFamily: _font,
+          fontWeight: FontWeight.w600,
+          color: AppColors.white,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.cream,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.block),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          side: const BorderSide(color: AppColors.line),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: AppColors.orange,
+        foregroundColor: AppColors.white,
+        extendedTextStyle: const TextStyle(
+          fontFamily: _font,
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.teal,
+      ),
+    );
+  }
 }

@@ -41,7 +41,7 @@ leitura nem serviço pago envolvido.
 
 | Parte | Tecnologia | Situação |
 |---|---|---|
-| App (web primeiro) | Flutter 3.50 (fixado com FVM), `material_ui`, `go_router`, `flutter_bloc` (Cubit) | em construção |
+| App (web, Android e iOS) | Flutter 3.50 (fixado com FVM), `material_ui`, `go_router`, `flutter_bloc` (Cubit), `flutter_svg`, `flutter_animate` | em construção |
 | Banco, login e API | Supabase (Postgres) | em uso |
 | Hospedagem do app | Cloudflare Pages | planejado |
 | Importação da tabela da ANVISA | C# / .NET 10 com Npgsql | pronto |
@@ -54,8 +54,10 @@ muitas-maos/
 ├── app/                      # app Flutter (web)
 │   └── lib/
 │       ├── app/              # MaterialApp, tema e rotas
-│       ├── core/             # configuração e itens comuns
+│       ├── core/             # configuração, componentes visuais e itens comuns
+│       ├── demo/             # dados de exemplo para o modo demonstração
 │       └── features/         # uma pasta por funcionalidade: data/, cubit/, pages/, widgets/
+│   └── assets/               # logo (brand/) e fonte Nunito (fonts/)
 ├── supabase/                 # configuração da Supabase CLI
 │   └── migrations/           # scripts SQL do banco, aplicados em ordem com `supabase db push`
 ├── tools/
@@ -79,6 +81,28 @@ fvm flutter run -d chrome --dart-define-from-file=env.json
 
 O `env.json` fica fora do Git. A chave publishable é a chave pública do Supabase: quem protege os dados são as regras
 de acesso do banco.
+
+### Modo demonstração
+
+Para ver as telas sem Supabase, com dados de exemplo (qualquer e-mail e senha entram):
+
+```bash
+cd app
+fvm flutter run -d chrome -t lib/main_demo.dart
+```
+
+### Logo, ícones e tela de abertura
+
+Os arquivos do logo ficam em `app/assets/brand/`. Se o logo mudar, gere de novo os PNGs, os ícones e a tela de
+abertura:
+
+```bash
+cd app
+fvm flutter test tool/render_brand_pngs_test.dart
+fvm dart pub global activate flutter_launcher_icons
+fvm dart pub global run flutter_launcher_icons
+fvm dart run flutter_native_splash:create
+```
 
 ### Padrões do código
 

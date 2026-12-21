@@ -1,7 +1,9 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/routing/page_transitions.dart';
 import '../core/routing/stream_listenable.dart';
+import '../core/widgets/empty_state.dart';
 import '../features/auth/cubit/auth_cubit.dart';
 import '../features/auth/pages/forgot_password_page.dart';
 import '../features/auth/pages/new_password_page.dart';
@@ -44,32 +46,52 @@ GoRouter createRouter(AuthCubit authCubit) => GoRouter(
   redirect: (context, state) => authRedirect(authCubit.state.status, state.uri),
   errorBuilder: (context, state) => const _NotFoundPage(),
   routes: [
-    GoRoute(path: '/', builder: (_, _) => const CareRecipientsPage()),
+    GoRoute(
+      path: '/',
+      pageBuilder: (_, state) =>
+          fadeRisePage(state, const CareRecipientsPage()),
+    ),
     GoRoute(
       path: '/entrar',
-      builder: (_, state) => SignInPage(from: state.uri.queryParameters['de']),
+      pageBuilder: (_, state) => fadeRisePage(
+        state,
+        SignInPage(from: state.uri.queryParameters['de']),
+      ),
     ),
     GoRoute(
       path: '/criar-conta',
-      builder: (_, state) => SignUpPage(from: state.uri.queryParameters['de']),
+      pageBuilder: (_, state) => fadeRisePage(
+        state,
+        SignUpPage(from: state.uri.queryParameters['de']),
+      ),
     ),
     GoRoute(
       path: '/esqueci-a-senha',
-      builder: (_, _) => const ForgotPasswordPage(),
+      pageBuilder: (_, state) =>
+          fadeRisePage(state, const ForgotPasswordPage()),
     ),
-    GoRoute(path: '/nova-senha', builder: (_, _) => const NewPasswordPage()),
+    GoRoute(
+      path: '/nova-senha',
+      pageBuilder: (_, state) => fadeRisePage(state, const NewPasswordPage()),
+    ),
     GoRoute(
       path: '/pessoas/nova',
-      builder: (_, _) => const CreateCareRecipientPage(),
+      pageBuilder: (_, state) =>
+          fadeRisePage(state, const CreateCareRecipientPage()),
     ),
     GoRoute(
       path: '/pessoas/:id',
-      builder: (_, state) => CareRecipientPage(id: state.pathParameters['id']!),
+      pageBuilder: (_, state) => fadeRisePage(
+        state,
+        CareRecipientPage(id: state.pathParameters['id']!),
+      ),
     ),
     GoRoute(
       path: '/convite/:code',
-      builder: (_, state) =>
-          AcceptInvitePage(code: state.pathParameters['code']!),
+      pageBuilder: (_, state) => fadeRisePage(
+        state,
+        AcceptInvitePage(code: state.pathParameters['code']!),
+      ),
     ),
   ],
 );
@@ -80,18 +102,11 @@ class _NotFoundPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Página não encontrada.'),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Ir para o início'),
-            ),
-          ],
-        ),
+      body: EmptyState(
+        title: 'Página não encontrada',
+        message: 'O endereço pode estar errado ou o link expirou.',
+        action: 'Ir para o início',
+        onAction: () => context.go('/'),
       ),
     );
   }

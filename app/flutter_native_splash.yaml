@@ -1,0 +1,9 @@
+# Gera a tela de abertura. Rodar: fvm dart pub global run flutter_native_splash:create
+flutter_native_splash:
+  color: "#FBF5E8"
+  image: assets/brand/icon/splash.png
+  android_12:
+    image: assets/brand/icon/splash_android12.png
+    color: "#FBF5E8"
+  web: true
+  web_image_mode: center
