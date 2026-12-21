@@ -19,7 +19,8 @@ O Muitas Mãos junta essas informações num lugar só, onde todos os cuidadores
 - **Vários cuidadores** para a mesma pessoa, sem rodízio: qualquer um enche a caixinha ou compra o medicamento.
   Quem cuida chama os outros por um link de convite.
 - **Medicamentos** com dose por período do dia (jejum, manhã, almoço, tarde, noite, ao deitar), em dias escolhidos da
-  semana, inclusive meio comprimido. Sem horário fixo, fica como "só quando precisa".
+  semana, inclusive meio comprimido. Sem horário fixo, fica como "só quando precisa". A foto da caixa ajuda a achar a
+  caixa certa na hora de encher a caixinha.
 - **Busca na lista da ANVISA** pelo nome, pelo princípio ativo ou pelo código de barras, lido com a câmera ou
   digitado, que preenche nome, dosagem e quantidade na caixa. Remédio manipulado se cadastra à mão.
 - **Caixinha da semana**: o que vai em cada espaço, dia a dia, e o botão **"Enchi a caixinha"**, que tira do estoque
@@ -54,7 +55,7 @@ uso. No Android, a leitura é feita pelo ML Kit do Google, que vai junto com o a
 |---|---|---|
 | App (web, Android e iOS) | Flutter 3.50 (fixado com FVM), `material_ui`, `go_router`, `flutter_bloc` (Cubit), `flutter_svg`, `flutter_animate` | em uso |
 | Banco, login, API e fotos | Supabase (Postgres e Storage) | em uso |
-| Câmera e fotos | `mobile_scanner` (código de barras), `image_picker` (foto da receita) | em uso |
+| Câmera e fotos | `mobile_scanner` (código de barras), `image_picker` (fotos da caixa e da receita) | em uso |
 | Hospedagem do app | Cloudflare Pages ([muitasmaos.pages.dev](https://muitasmaos.pages.dev)) | em uso |
 | Importação da tabela da ANVISA | C# / .NET 10 com Npgsql | pronto |
 | Automação | GitHub Actions | pronto |

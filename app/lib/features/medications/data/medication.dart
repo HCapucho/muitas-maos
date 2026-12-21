@@ -93,7 +93,11 @@ class Medication extends Equatable {
     this.doses = const [],
     this.stock = 0,
     this.createdAt,
+    this.photoPath,
   });
+
+  /// Photo of the box in the storage (null without photo).
+  final String? photoPath;
 
   final String id;
   final String name;
@@ -156,6 +160,7 @@ class Medication extends Equatable {
     doses,
     stock,
     createdAt,
+    photoPath,
   ];
 }
 
@@ -231,7 +236,10 @@ class MedicationDraft extends Equatable {
     this.notes,
     this.doses = const [],
     this.initialStock,
+    this.photoPath,
   });
+
+  final String? photoPath;
 
   final String name;
   final String? strength;
@@ -256,6 +264,7 @@ class MedicationDraft extends Equatable {
     notes,
     doses,
     initialStock,
+    photoPath,
   ];
 }
 

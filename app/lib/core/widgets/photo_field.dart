@@ -3,18 +3,23 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/theme.dart';
-import '../../../core/widgets/skeleton.dart';
+import '../../app/theme.dart';
+import 'app_sheet.dart';
+import 'skeleton.dart';
 
-/// Photo of the prescription in the form: take or choose, see, change, remove.
-class PrescriptionPhotoField extends StatelessWidget {
-  const PrescriptionPhotoField({
+/// A photo in a form: take or choose, see, change, remove.
+class PhotoField extends StatelessWidget {
+  const PhotoField({
     super.key,
     required this.bytes,
     required this.loading,
     required this.onPick,
     required this.onRemove,
+    required this.emptyText,
   });
+
+  /// Why a photo helps, shown while there is none.
+  final String emptyText;
 
   /// The photo on screen (just picked or downloaded). Null without photo.
   final Uint8List? bytes;
@@ -45,8 +50,7 @@ class PrescriptionPhotoField extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Com a foto, todo mundo que cuida consegue ver o que o médico '
-              'escreveu.',
+              emptyText,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.inkSoft,
               ),
@@ -81,7 +85,7 @@ class PrescriptionPhotoField extends StatelessWidget {
       children: [
         Semantics(
           button: true,
-          label: 'Ver a foto da receita',
+          label: 'Ampliar a foto',
           child: GestureDetector(
             onTap: () => showPhoto(context, bytes),
             child: ClipRRect(
@@ -186,4 +190,35 @@ Future<void> showPhoto(BuildContext context, Uint8List bytes) {
       ),
     ),
   );
+}
+
+/// A picked photo, already reduced for upload.
+typedef PickedPhoto = ({Uint8List bytes, String extension});
+
+/// Opens the camera or the gallery. Null when the person gives up.
+Future<PickedPhoto?> pickPhoto(BuildContext context, ImageSource source) async {
+  try {
+    final file = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 2000,
+      maxHeight: 2000,
+      imageQuality: 80,
+    );
+    if (file == null) return null;
+    final bytes = await file.readAsBytes();
+    return (
+      bytes: bytes,
+      extension: switch (file.mimeType ?? '') {
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'image/heic' => 'heic',
+        _ => 'jpg',
+      },
+    );
+  } catch (_) {
+    if (context.mounted) {
+      showMessage(context, 'Não foi possível abrir a câmera ou a galeria.');
+    }
+    return null;
+  }
 }

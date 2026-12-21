@@ -13,6 +13,7 @@ import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/form_error.dart';
 import '../../../core/widgets/inputs.dart';
+import '../../../core/widgets/photo_field.dart';
 import '../../../core/widgets/submit_button.dart';
 import '../../care_recipients/cubit/care_recipient_cubit.dart';
 import '../../care_recipients/pages/care_recipient_scope.dart';
@@ -20,7 +21,6 @@ import '../../medications/cubit/medications_cubit.dart';
 import '../cubit/prescriptions_cubit.dart';
 import '../data/prescription.dart';
 import '../data/prescriptions_repository.dart';
-import '../widgets/prescription_photo.dart';
 
 class PrescriptionFormPage extends StatelessWidget {
   const PrescriptionFormPage({super.key, this.prescriptionId});
@@ -103,32 +103,14 @@ class _FormViewState extends State<_FormView> {
   }
 
   Future<void> _pickPhoto(ImageSource source) async {
-    try {
-      final file = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 2000,
-        maxHeight: 2000,
-        imageQuality: 80,
-      );
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
-      final mime = file.mimeType ?? '';
-      setState(() {
-        _photoBytes = bytes;
-        _photoExtension = switch (mime) {
-          'image/png' => 'png',
-          'image/webp' => 'webp',
-          'image/heic' => 'heic',
-          _ => 'jpg',
-        };
-        _photoChanged = true;
-        _loadingPhoto = false;
-      });
-    } catch (_) {
-      if (mounted) {
-        showMessage(context, 'Não foi possível abrir a câmera ou a galeria.');
-      }
-    }
+    final photo = await pickPhoto(context, source);
+    if (photo == null || !mounted) return;
+    setState(() {
+      _photoBytes = photo.bytes;
+      _photoExtension = photo.extension;
+      _photoChanged = true;
+      _loadingPhoto = false;
+    });
   }
 
   void _removePhoto() => setState(() {
@@ -331,7 +313,10 @@ class _FormViewState extends State<_FormView> {
                 const SizedBox(height: 24),
                 Text('Foto da receita', style: theme.textTheme.titleSmall),
                 const SizedBox(height: 10),
-                PrescriptionPhotoField(
+                PhotoField(
+                  emptyText:
+                      'Com a foto, todo mundo que cuida consegue ver o que o '
+                      'médico escreveu.',
                   bytes: _photoBytes,
                   loading: _loadingPhoto,
                   onPick: _pickPhoto,

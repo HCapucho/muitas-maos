@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'medication.dart';
 
 abstract interface class MedicationsRepository {
@@ -32,4 +34,15 @@ abstract interface class MedicationsRepository {
 
   /// ANVISA products by name, active ingredient or barcode.
   Future<List<CmedProduct>> searchCmed(String query);
+
+  /// Photo of the box. Returns where it was stored.
+  Future<String> uploadPhoto(
+    String careRecipientId,
+    Uint8List bytes, {
+    required String extension,
+  });
+
+  Future<Uint8List> downloadPhoto(String path);
+
+  Future<void> deletePhoto(String path);
 }

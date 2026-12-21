@@ -1,9 +1,9 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/supabase_errors.dart';
+import '../../../core/storage/supabase_photo_storage.dart';
 import 'prescription.dart';
 import 'prescriptions_repository.dart';
 
@@ -69,46 +69,20 @@ class SupabasePrescriptionsRepository implements PrescriptionsRepository {
     () => _client.from('tbl_receitas').delete().eq('id', prescriptionId),
   );
 
-  StorageFileApi get _photos => _client.storage.from('receitas');
+  late final _photos = SupabasePhotoStorage(_client, 'receitas');
 
   @override
   Future<String> uploadPhoto(
     String careRecipientId,
     Uint8List bytes, {
     required String extension,
-  }) => guardSupabase(() async {
-    // The first folder is the person: the storage rules check it.
-    final path = '$careRecipientId/${_randomName()}.$extension';
-    await _photos.uploadBinary(
-      path,
-      bytes,
-      fileOptions: FileOptions(contentType: _contentType(extension)),
-    );
-    return path;
-  });
+  }) => _photos.upload(careRecipientId, bytes, extension: extension);
 
   @override
-  Future<Uint8List> downloadPhoto(String path) =>
-      guardSupabase(() => _photos.download(path));
+  Future<Uint8List> downloadPhoto(String path) => _photos.download(path);
 
   @override
-  Future<void> deletePhoto(String path) =>
-      guardSupabase(() => _photos.remove([path]));
-
-  static String _randomName() {
-    final random = Random.secure();
-    return [
-      for (var i = 0; i < 16; i++)
-        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ].join();
-  }
-
-  static String _contentType(String extension) => switch (extension) {
-    'png' => 'image/png',
-    'webp' => 'image/webp',
-    'heic' => 'image/heic',
-    _ => 'image/jpeg',
-  };
+  Future<void> deletePhoto(String path) => _photos.delete(path);
 
   static DateTime? _date(Object? value) =>
       value == null ? null : DateTime.parse(value as String);

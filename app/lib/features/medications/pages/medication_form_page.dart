@@ -1,14 +1,20 @@
+import 'dart:typed_data';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/errors/app_exception.dart';
 import '../../../core/format/format.dart';
 import '../../../core/state/submit_cubit.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/form_error.dart';
+import '../../../core/widgets/photo_field.dart';
 import '../../../core/widgets/submit_button.dart';
 import '../../../core/widgets/tag.dart';
 import '../../care_recipients/cubit/care_recipient_cubit.dart';
@@ -65,6 +71,13 @@ class _FormViewState extends State<_FormView> {
   String? _cmedCode;
   String? _dosesError;
 
+  /// Saved photo, the one on screen, and whether it changed.
+  String? _photoPath;
+  Uint8List? _photoBytes;
+  String _photoExtension = 'jpg';
+  bool _photoChanged = false;
+  bool _loadingPhoto = false;
+
   bool get _editing => widget.medicationId != null;
 
   @override
@@ -112,6 +125,50 @@ class _FormViewState extends State<_FormView> {
       ),
       doses: medication.doses,
     );
+    _photoPath = medication.photoPath;
+    if (_photoPath != null) _downloadPhoto(_photoPath!);
+  }
+
+  Future<void> _downloadPhoto(String path) async {
+    final repository = context.read<MedicationsRepository>();
+    _loadingPhoto = true;
+    try {
+      final bytes = await repository.downloadPhoto(path);
+      if (mounted && !_photoChanged) setState(() => _photoBytes = bytes);
+    } on AppException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    } finally {
+      if (mounted) setState(() => _loadingPhoto = false);
+    }
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    final photo = await pickPhoto(context, source);
+    if (photo == null || !mounted) return;
+    setState(() {
+      _photoBytes = photo.bytes;
+      _photoExtension = photo.extension;
+      _photoChanged = true;
+      _loadingPhoto = false;
+    });
+  }
+
+  void _removePhoto() => setState(() {
+    _photoBytes = null;
+    _photoChanged = true;
+    _loadingPhoto = false;
+  });
+
+  /// A leftover file is not worth an error on screen.
+  static Future<void> _deleteQuietly(
+    MedicationsRepository repository,
+    String path,
+  ) async {
+    try {
+      await repository.deletePhoto(path);
+    } on AppException {
+      // Ignored on purpose.
+    }
   }
 
   /// Barcode read by the camera: picks the result when it is the only one.
@@ -150,7 +207,7 @@ class _FormViewState extends State<_FormView> {
     setState(() => _dosesError = dosesError);
     if (!_formKey.currentState!.validate() || dosesError != null) return;
 
-    final draft = MedicationDraft(
+    MedicationDraft draftWith(String? photoPath) => MedicationDraft(
       name: _name.text,
       strength: _strength.text,
       activeIngredient: _ingredient.text,
@@ -160,6 +217,7 @@ class _FormViewState extends State<_FormView> {
       notes: _notes.text,
       doses: _doses,
       initialStock: _editing ? null : Format.parseNumber(_initialStock.text),
+      photoPath: photoPath,
     );
     final repository = context.read<MedicationsRepository>();
     final medications = context.read<MedicationsCubit>();
@@ -168,10 +226,31 @@ class _FormViewState extends State<_FormView> {
     String? id = widget.medicationId;
 
     final ok = await context.read<SubmitCubit>().run(() async {
-      if (id == null) {
-        id = await repository.create(careRecipientId, draft);
-      } else {
-        await repository.update(id!, draft);
+      // A new photo goes up first; the medication then points to it.
+      final oldPhoto = _photoPath;
+      var photoPath = _photoChanged ? null : oldPhoto;
+      String? uploaded;
+      final bytes = _photoBytes;
+      if (_photoChanged && bytes != null) {
+        uploaded = await repository.uploadPhoto(
+          careRecipientId,
+          bytes,
+          extension: _photoExtension,
+        );
+        photoPath = uploaded;
+      }
+      try {
+        if (id == null) {
+          id = await repository.create(careRecipientId, draftWith(photoPath));
+        } else {
+          await repository.update(id!, draftWith(photoPath));
+        }
+      } on AppException {
+        if (uploaded != null) await _deleteQuietly(repository, uploaded);
+        rethrow;
+      }
+      if (_photoChanged && oldPhoto != null) {
+        await _deleteQuietly(repository, oldPhoto);
       }
       await medications.load(quiet: true);
     });
@@ -383,6 +462,17 @@ class _FormViewState extends State<_FormView> {
               hintText: 'Ex.: tomar depois do café',
               alignLabelWithHint: true,
             ),
+          ),
+          const SizedBox(height: 24),
+          Text('Foto da caixa (opcional)', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 10),
+          PhotoField(
+            emptyText:
+                'Ajuda a achar a caixa certa na hora de encher a caixinha.',
+            bytes: _photoBytes,
+            loading: _loadingPhoto,
+            onPick: _pickPhoto,
+            onRemove: _removePhoto,
           ),
           const SizedBox(height: 28),
           BlocBuilder<SubmitCubit, SubmitState>(

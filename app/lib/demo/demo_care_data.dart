@@ -99,6 +99,7 @@ class DemoCareData {
     String id,
     MedicationDraft draft, {
     required double stock,
+    DateTime? createdAt,
   }) => Medication(
     id: id,
     name: draft.name.trim(),
@@ -111,7 +112,8 @@ class DemoCareData {
     doses: [...draft.doses]
       ..sort((a, b) => a.period.index.compareTo(b.period.index)),
     stock: stock,
-    createdAt: DateTime.now(),
+    createdAt: createdAt ?? DateTime.now(),
+    photoPath: draft.photoPath,
   );
 
   static Medication _copy(Medication m, {bool? active, double? stock}) =>
@@ -128,6 +130,7 @@ class DemoCareData {
         doses: m.doses,
         stock: stock ?? m.stock,
         createdAt: m.createdAt,
+        photoPath: m.photoPath,
       );
 
   static String? _blankToNull(String? text) {
@@ -424,6 +427,31 @@ class DemoMedicationsRepository implements MedicationsRepository {
   final DemoCareData _data;
 
   @override
+  Future<String> uploadPhoto(
+    String careRecipientId,
+    Uint8List bytes, {
+    required String extension,
+  }) async {
+    await _data._wait();
+    final path = '$careRecipientId/${_data._id('foto')}.$extension';
+    _data._photos[path] = bytes;
+    return path;
+  }
+
+  @override
+  Future<Uint8List> downloadPhoto(String path) async {
+    await _data._wait();
+    final bytes = _data._photos[path];
+    if (bytes == null) throw const AppException('Foto não encontrada.');
+    return bytes;
+  }
+
+  @override
+  Future<void> deletePhoto(String path) async {
+    _data._photos.remove(path);
+  }
+
+  @override
   Future<MedicationsSnapshot> fetchAll(String careRecipientId) async {
     await _data._wait();
     final list = [...?_data._medications[careRecipientId]]
@@ -458,7 +486,12 @@ class DemoMedicationsRepository implements MedicationsRepository {
     final (personId, old) = _data._find(medicationId);
     _data._replace(
       personId,
-      DemoCareData._fromDraft(medicationId, draft, stock: old.stock),
+      DemoCareData._fromDraft(
+        medicationId,
+        draft,
+        stock: old.stock,
+        createdAt: old.createdAt,
+      ),
     );
     if (old.doses != draft.doses) {
       _data._log(

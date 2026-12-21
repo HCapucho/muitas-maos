@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/supabase_errors.dart';
 import '../../../core/format/format.dart';
+import '../../../core/storage/supabase_photo_storage.dart';
 import 'medication.dart';
 import 'medications_repository.dart';
 
@@ -18,7 +21,7 @@ class SupabaseMedicationsRepository implements MedicationsRepository {
             .select(
               'id, ds_medicamento, ds_principio_ativo, ds_apresentacao, '
               'tp_unidade, qt_por_caixa, cd_ggrem, fl_ativo, ds_observacao, '
-              'dt_criado_em, '
+              'dt_criado_em, ds_caminho_foto, '
               'doses:tbl_doses(tp_periodo, qt_dose, nr_dia_semana)',
             )
             .eq('id_pessoa_cuidada', careRecipientId)
@@ -178,6 +181,21 @@ class SupabaseMedicationsRepository implements MedicationsRepository {
     ];
   });
 
+  late final _photos = SupabasePhotoStorage(_client, 'medicamentos');
+
+  @override
+  Future<String> uploadPhoto(
+    String careRecipientId,
+    Uint8List bytes, {
+    required String extension,
+  }) => _photos.upload(careRecipientId, bytes, extension: extension);
+
+  @override
+  Future<Uint8List> downloadPhoto(String path) => _photos.download(path);
+
+  @override
+  Future<void> deletePhoto(String path) => _photos.delete(path);
+
   Future<void> _saveDoses(String medicationId, List<Dose> doses) =>
       _client.rpc<void>(
         'fn_salvar_doses',
@@ -202,6 +220,7 @@ class SupabaseMedicationsRepository implements MedicationsRepository {
     'qt_por_caixa': draft.perBox,
     'cd_ggrem': draft.cmedCode,
     'ds_observacao': _blankToNull(draft.notes),
+    'ds_caminho_foto': draft.photoPath,
   };
 
   static String? _blankToNull(String? text) {
@@ -245,6 +264,7 @@ class SupabaseMedicationsRepository implements MedicationsRepository {
       doses: doses,
       stock: stock,
       createdAt: DateTime.parse(row['dt_criado_em'] as String).toLocal(),
+      photoPath: row['ds_caminho_foto'] as String?,
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/photo_field.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../care_recipients/cubit/care_recipient_cubit.dart';
 import '../../care_recipients/pages/care_recipient_scope.dart';
@@ -130,6 +133,8 @@ class _Details extends StatelessWidget {
     final animate = !reduceMotion(context);
     final sections = <Widget>[
       if (!medication.active) _SuspendedBanner(medication: medication),
+      if (medication.photoPath case final path?)
+        _BoxPhoto(key: ValueKey(path), path: path),
       _StockCard(snapshot: snapshot, medication: medication),
       _Doses(medication: medication),
       if (medication.notes != null || medication.perBox != null)
@@ -148,6 +153,52 @@ class _Details extends StatelessWidget {
                   .slideY(begin: 0.06, curve: Curves.easeOutCubic)
             : sections[index],
       ),
+    );
+  }
+}
+
+/// Photo of the box, to recognize it. Tap to enlarge.
+class _BoxPhoto extends StatefulWidget {
+  const _BoxPhoto({super.key, required this.path});
+
+  final String path;
+
+  @override
+  State<_BoxPhoto> createState() => _BoxPhotoState();
+}
+
+class _BoxPhotoState extends State<_BoxPhoto> {
+  late final Future<Uint8List> _bytes = context
+      .read<MedicationsRepository>()
+      .downloadPhoto(widget.path);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: _bytes,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (snapshot.hasError) return const SizedBox.shrink();
+        if (bytes == null) {
+          return const SkeletonBox(height: 170, radius: AppRadius.card);
+        }
+        return Semantics(
+          button: true,
+          label: 'Ampliar a foto da caixa',
+          child: GestureDetector(
+            onTap: () => showPhoto(context, bytes),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: Image.memory(
+                bytes,
+                height: 170,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -144,6 +144,7 @@ ActionText _medicationChange(
     'tp_unidade': 'a unidade',
     'qt_por_caixa': 'a quantidade na caixa',
     'ds_observacao': 'as observações',
+    'ds_caminho_foto': 'a foto',
   };
   final changed = [for (final key in after.keys) ?names[key]];
   return (
