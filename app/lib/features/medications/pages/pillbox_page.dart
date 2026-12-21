@@ -47,6 +47,7 @@ class _PillboxPageState extends State<PillboxPage> {
         title: 'Caixinha da semana',
         context: circle.personName,
       ),
+      onRefresh: () => context.read<MedicationsCubit>().load(quiet: true),
       slivers: switch (state.status) {
         LoadStatus.loading => const [_Loading()],
         LoadStatus.failure => [

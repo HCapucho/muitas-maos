@@ -46,6 +46,7 @@ class _HistoryView extends StatelessWidget {
       title: 'Histórico',
       heroHeight: 84,
       hero: SectionHero(title: 'Histórico', context: circle.personName),
+      onRefresh: () => context.read<HistoryCubit>().load(quiet: true),
       slivers: switch (state.status) {
         LoadStatus.loading => [
           SliverContent(

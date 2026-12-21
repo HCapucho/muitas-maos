@@ -39,6 +39,7 @@ class MedicationsPage extends StatelessWidget {
               label: const Text('Cadastrar'),
             )
           : null,
+      onRefresh: () => context.read<MedicationsCubit>().load(quiet: true),
       slivers: switch (state.status) {
         LoadStatus.loading => const [_Loading()],
         LoadStatus.failure => [

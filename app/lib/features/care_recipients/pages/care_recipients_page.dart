@@ -17,6 +17,7 @@ import '../../auth/widgets/account_sheet.dart';
 import '../cubit/care_recipients_cubit.dart';
 import '../data/care_recipient.dart';
 import '../data/care_recipients_repository.dart';
+import '../widgets/care_status_line.dart';
 
 /// Home after login: the people the user takes care of.
 class CareRecipientsPage extends StatelessWidget {
@@ -32,8 +33,20 @@ class CareRecipientsPage extends StatelessWidget {
   }
 }
 
-class _CareRecipientsView extends StatelessWidget {
+class _CareRecipientsView extends StatefulWidget {
   const _CareRecipientsView();
+
+  @override
+  State<_CareRecipientsView> createState() => _CareRecipientsViewState();
+}
+
+class _CareRecipientsViewState extends State<_CareRecipientsView> {
+  int _refreshes = 0;
+
+  Future<void> _refresh() async {
+    await context.read<CareRecipientsCubit>().load(quiet: true);
+    if (mounted) setState(() => _refreshes++);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +72,7 @@ class _CareRecipientsView extends StatelessWidget {
           ),
           hero: const _Greeting(),
           heroHeight: 92,
+          onRefresh: _refresh,
           floatingActionButton: hasItems
               ? FloatingActionButton.extended(
                   onPressed: () => context.go('/pessoas/nova'),
@@ -92,7 +106,9 @@ class _CareRecipientsView extends StatelessWidget {
                 ),
               ),
             ],
-            LoadStatus.success => [_CareRecipientList(items: state.items)],
+            LoadStatus.success => [
+              _CareRecipientList(items: state.items, refreshCount: _refreshes),
+            ],
           },
         );
       },
@@ -142,9 +158,10 @@ class _Greeting extends StatelessWidget {
 }
 
 class _CareRecipientList extends StatelessWidget {
-  const _CareRecipientList({required this.items});
+  const _CareRecipientList({required this.items, required this.refreshCount});
 
   final List<CareRecipient> items;
+  final int refreshCount;
 
   @override
   Widget build(BuildContext context) {
@@ -159,11 +176,11 @@ class _CareRecipientList extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: animate
-                  ? _CareRecipientCard(item: item)
+                  ? _CareRecipientCard(item: item, refreshCount: refreshCount)
                         .animate(delay: (90 * index).ms)
                         .fadeIn(duration: 320.ms)
                         .slideY(begin: 0.1, curve: Curves.easeOutCubic)
-                  : _CareRecipientCard(item: item),
+                  : _CareRecipientCard(item: item, refreshCount: refreshCount),
             ),
         ],
       ),
@@ -172,9 +189,12 @@ class _CareRecipientList extends StatelessWidget {
 }
 
 class _CareRecipientCard extends StatelessWidget {
-  const _CareRecipientCard({required this.item});
+  const _CareRecipientCard({required this.item, required this.refreshCount});
 
   final CareRecipient item;
+
+  /// Changes on pull to refresh, so the status line loads again.
+  final int refreshCount;
 
   @override
   Widget build(BuildContext context) {
@@ -196,6 +216,11 @@ class _CareRecipientCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(item.name, style: theme.textTheme.titleLarge),
+                      const SizedBox(height: 4),
+                      CareStatusLine(
+                        key: ValueKey('${item.id}-$refreshCount'),
+                        careRecipientId: item.id,
+                      ),
                       if (item.notes != null) ...[
                         const SizedBox(height: 2),
                         Text(

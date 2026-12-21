@@ -44,6 +44,7 @@ class AppointmentsPage extends StatelessWidget {
               label: const Text('Agendar'),
             )
           : null,
+      onRefresh: () => context.read<AppointmentsCubit>().load(quiet: true),
       slivers: switch (state.status) {
         LoadStatus.loading => [
           SliverContent(

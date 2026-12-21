@@ -21,6 +21,7 @@ class HeaderPage extends StatelessWidget {
     this.heroHeight = 104,
     required this.slivers,
     this.floatingActionButton,
+    this.onRefresh,
   });
 
   final Widget leading;
@@ -37,28 +38,42 @@ class HeaderPage extends StatelessWidget {
   final List<Widget> slivers;
   final Widget? floatingActionButton;
 
+  /// Pull down to reload (other people may have changed something).
+  final Future<void> Function()? onRefresh;
+
   @override
   Widget build(BuildContext context) {
+    final onRefresh = this.onRefresh;
+    final scroll = CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _HeaderDelegate(
+            topInset: MediaQuery.paddingOf(context).top,
+            leading: leading,
+            trailing: trailing,
+            title: title,
+            hero: hero,
+            heroHeight: heroHeight,
+          ),
+        ),
+        ...slivers,
+      ],
+    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         floatingActionButton: floatingActionButton,
-        body: CustomScrollView(
-          slivers: [
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _HeaderDelegate(
-                topInset: MediaQuery.paddingOf(context).top,
-                leading: leading,
-                trailing: trailing,
-                title: title,
-                hero: hero,
-                heroHeight: heroHeight,
+        body: onRefresh == null
+            ? scroll
+            : RefreshIndicator(
+                onRefresh: onRefresh,
+                color: AppColors.teal,
+                backgroundColor: AppColors.white,
+                edgeOffset: MediaQuery.paddingOf(context).top + 60,
+                child: scroll,
               ),
-            ),
-            ...slivers,
-          ],
-        ),
       ),
     );
   }

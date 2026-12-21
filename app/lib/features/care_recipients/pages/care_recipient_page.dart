@@ -12,8 +12,11 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/person_figure.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/tag.dart';
+import '../../appointments/cubit/appointments_cubit.dart';
 import '../../auth/cubit/auth_cubit.dart';
 import '../../invites/widgets/invite_sheet.dart';
+import '../../medications/cubit/medications_cubit.dart';
+import '../../prescriptions/cubit/prescriptions_cubit.dart';
 import '../cubit/care_recipient_cubit.dart';
 import 'care_recipient_summary.dart';
 import '../data/care_recipient.dart';
@@ -36,6 +39,12 @@ class CareRecipientPage extends StatelessWidget {
           hero: loaded
               ? _Hero(careRecipient: careRecipient!)
               : const _HeroLoading(),
+          onRefresh: () => Future.wait([
+            context.read<CareRecipientCubit>().load(quiet: true),
+            context.read<MedicationsCubit>().load(quiet: true),
+            context.read<AppointmentsCubit>().load(quiet: true),
+            context.read<PrescriptionsCubit>().load(quiet: true),
+          ]),
           slivers: switch (state.status) {
             LoadStatus.loading => const [_Loading()],
             LoadStatus.failure => [

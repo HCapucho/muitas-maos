@@ -16,8 +16,11 @@ class CareRecipientsCubit extends Cubit<CareRecipientsState> {
 
   final CareRecipientsRepository _repository;
 
-  Future<void> load() async {
-    emit(const CareRecipientsState());
+  /// [quiet] keeps the list on screen while reloading.
+  Future<void> load({bool quiet = false}) async {
+    if (!quiet || state.status != LoadStatus.success) {
+      emit(const CareRecipientsState());
+    }
     try {
       final items = await _repository.fetchAll();
       emit(CareRecipientsState(status: LoadStatus.success, items: items));
