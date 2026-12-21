@@ -1,0 +1,99 @@
+# Muitas Mãos
+
+> Cuidar fica leve quando é de muitas mãos.
+
+Remédios, receitas, consultas e exames de quem você ama, organizados e divididos entre a família.
+
+> **Status:** em construção. Ainda não existe versão para uso.
+
+## O problema
+
+Quando alguém da família precisa de cuidado contínuo, o trabalho se espalha entre várias pessoas: um irmão enche a
+caixinha de remédios da semana, outro compra o que está acabando, outro leva na consulta. Ninguém sabe ao certo quando
+o remédio acaba, se a receita ainda vale ou quem ficou de levar no exame. A conversa se perde no grupo da família.
+
+O Muitas Mãos junta essas informações num lugar só, onde todos os cuidadores veem e registram o que fizeram.
+
+## O que a primeira versão vai fazer
+
+- **Vários cuidadores** para a mesma pessoa, sem rodízio: qualquer um enche a caixinha ou compra o remédio.
+- **Remédios** com dose por período (inclusive meio comprimido) e um guia de como montar a caixinha.
+- **Cadastro pelo código de barras** da caixa, com confirmação antes de salvar e cadastro manual quando o remédio
+  não for encontrado.
+- **"Enchi a caixinha"**, que desconta do estoque, e **"Comprei"**, que registra quem pagou.
+- **Previsão de quando o remédio acaba** e aviso de que está na hora de encher a caixinha.
+- **Receitas** com data de validade.
+- **Consultas e exames**, com quem vai levar ou acompanhar.
+- **Histórico** de mudanças de dose e de quem fez cada ação.
+
+Os avisos aparecem dentro do app. Notificação no celular fica para depois da primeira versão.
+
+## Como o cadastro pelo código de barras funciona
+
+A ANVISA publica, como dado aberto, a tabela de preços de medicamentos da CMED. Cada apresentação de remédio vem com o
+código de barras (EAN), o nome comercial, o princípio ativo, o laboratório e a apresentação (forma, dose e quantidade).
+
+Uma rotina agendada no GitHub Actions baixa essa tabela todo mês e atualiza o banco. Quando o cuidador lê o código de
+barras da caixa, o app procura o código no banco e já preenche nome, princípio ativo e apresentação. Não há custo por
+leitura nem serviço pago envolvido.
+
+## Tecnologias
+
+| Parte | Tecnologia | Situação |
+|---|---|---|
+| App (web primeiro) | Flutter | planejado |
+| Banco, login e API | Supabase (Postgres) | em uso |
+| Hospedagem do app | Cloudflare Pages | planejado |
+| Importação da tabela da ANVISA | C# / .NET 10 com Npgsql | pronto |
+| Automação | GitHub Actions | pronto |
+
+## Estrutura do projeto
+
+```
+muitas-maos/
+├── app/                      # app Flutter (ainda não criado)
+├── db/                       # scripts SQL do banco, rodados em ordem no Supabase
+│   └── 001_medicamento_cmed.sql
+├── tools/
+│   └── ImportaCmed/          # importador da tabela CMED/ANVISA (C#)
+├── dados/                    # registro da última importação (gerado pelo workflow)
+└── .github/
+    └── workflows/
+        └── importa-cmed.yml  # importação mensal, todo dia 10
+```
+
+## Rodando o importador na sua máquina
+
+Pré-requisitos: .NET 10 e um banco Postgres com o script `db/001_medicamento_cmed.sql` já aplicado.
+
+```bash
+export SUPABASE_DB_URL="Host=localhost;Database=muitas_maos;Username=postgres;Password=..."
+dotnet run --project tools/ImportaCmed
+```
+
+O importador também aceita a conexão em formato URI (`postgresql://usuario:senha@host:5432/banco`) e um CSV já
+baixado como argumento:
+
+```bash
+dotnet run --project tools/ImportaCmed -- caminho/TA_PRECO_MEDICAMENTO.csv
+```
+
+Se o arquivo vier com menos de 10.000 remédios válidos, o importador para com erro e não altera o banco.
+
+No GitHub Actions, a conexão fica no secret `SUPABASE_DB_URL`. Use a conexão **Session pooler** do Supabase: pelo que
+se sabe até aqui, a conexão direta funciona só por IPv6, e os runners do GitHub não têm IPv6.
+
+## Fonte dos dados
+
+Tabela de preços de medicamentos da CMED, publicada pela ANVISA como dado aberto:
+
+- Arquivo: <https://dados.anvisa.gov.br/dados/TA_PRECO_MEDICAMENTO.csv>
+- Dicionário de dados: <https://dados.anvisa.gov.br/dados/TA_PRECO_MEDICAMENTO%20-%20Dicionario%20de%20Dados.pdf>
+
+O Muitas Mãos não substitui orientação médica nem a bula. A informação lida pelo código de barras sempre passa pela
+confirmação de quem está cadastrando.
+
+## Licença
+
+[GNU AGPL-3.0](LICENSE). Você pode usar, estudar, modificar e distribuir o código. Quem oferecer uma versão modificada
+para outras pessoas, inclusive como site ou serviço online, precisa publicar o código dessa versão sob a mesma licença.
