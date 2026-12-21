@@ -41,7 +41,7 @@ leitura nem serviço pago envolvido.
 
 | Parte | Tecnologia | Situação |
 |---|---|---|
-| App (web primeiro) | Flutter | planejado |
+| App (web primeiro) | Flutter 3.50 (fixado com FVM), `material_ui`, `go_router`, `flutter_bloc` (Cubit) | em construção |
 | Banco, login e API | Supabase (Postgres) | em uso |
 | Hospedagem do app | Cloudflare Pages | planejado |
 | Importação da tabela da ANVISA | C# / .NET 10 com Npgsql | pronto |
@@ -51,7 +51,11 @@ leitura nem serviço pago envolvido.
 
 ```
 muitas-maos/
-├── app/                      # app Flutter (ainda não criado)
+├── app/                      # app Flutter (web)
+│   └── lib/
+│       ├── app/              # MaterialApp, tema e rotas
+│       ├── core/             # configuração e itens comuns
+│       └── features/         # uma pasta por funcionalidade: data/, cubit/, pages/, widgets/
 ├── supabase/                 # configuração da Supabase CLI
 │   └── migrations/           # scripts SQL do banco, aplicados em ordem com `supabase db push`
 ├── tools/
@@ -61,6 +65,29 @@ muitas-maos/
     └── workflows/
         └── importa-cmed.yml  # importação mensal, todo dia 10
 ```
+
+## Rodando o app na sua máquina
+
+Pré-requisitos: [FVM](https://fvm.app) e um projeto Supabase com as migrações de `supabase/migrations` aplicadas.
+
+```bash
+cd app
+fvm install
+cp env.example.json env.json   # preencha com a URL e a chave publishable do seu projeto Supabase
+fvm flutter run -d chrome --dart-define-from-file=env.json
+```
+
+O `env.json` fica fora do Git. A chave publishable é a chave pública do Supabase: quem protege os dados são as regras
+de acesso do banco.
+
+### Padrões do código
+
+- Código em inglês. Textos que o usuário lê, em português.
+- Cada funcionalidade em `lib/features/<nome>/`, com `data/` (modelos e repositório), `cubit/` (estado), `pages/` e
+  `widgets/`.
+- O repositório é uma interface com uma implementação para o Supabase. Se um dia existir uma API própria, só a
+  implementação muda.
+- Estado com Cubit. Bloc com eventos só onde houver busca enquanto se digita.
 
 ## Rodando o importador na sua máquina
 

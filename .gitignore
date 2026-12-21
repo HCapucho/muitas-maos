@@ -2,3 +2,6 @@ bin/
 obj/
 *.log
 .DS_Store
+
+# Claude Code local config
+.claude/
