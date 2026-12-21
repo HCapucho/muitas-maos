@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme.dart';
 import 'brand.dart';
 
 /// Shown when there is nothing yet: says what to do next.
@@ -28,8 +29,17 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const BrandMark(height: 96),
-              const SizedBox(height: 28),
+              Container(
+                width: 148,
+                height: 148,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: AppColors.sand,
+                  shape: BoxShape.circle,
+                ),
+                child: const BrandMark(height: 84),
+              ),
+              const SizedBox(height: 24),
               Text(
                 title,
                 textAlign: TextAlign.center,

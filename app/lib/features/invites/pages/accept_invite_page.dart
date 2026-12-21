@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/state/submit_status.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -47,18 +49,41 @@ class AcceptInvitePage extends StatelessWidget {
               ),
             );
           }
-          return Scaffold(
-            body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light,
+            child: Scaffold(
+              backgroundColor: AppColors.teal,
+              body: Stack(
                 children: [
-                  const AnimatedBrandMark(height: 120),
-                  const SizedBox(height: 28),
-                  Text(
-                    state.status == SubmitStatus.success
-                        ? 'Agora vocês cuidam juntos'
-                        : 'Aceitando o convite',
-                    style: theme.textTheme.headlineSmall,
+                  const Positioned(
+                    top: -30,
+                    right: -70,
+                    child: BrandWatermark(height: 300, opacity: 0.06),
+                  ),
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const BrandBadge(size: 120, animated: true),
+                          const SizedBox(height: 28),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            child: Text(
+                              state.status == SubmitStatus.success
+                                  ? 'Agora vocês cuidam juntos'
+                                  : 'Aceitando o convite',
+                              key: ValueKey(state.status),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color: AppColors.cream,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),

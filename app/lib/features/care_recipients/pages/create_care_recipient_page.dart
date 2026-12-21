@@ -2,10 +2,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/state/submit_status.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/form_error.dart';
-import '../../../core/widgets/page_bar.dart';
+import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/submit_button.dart';
 import '../cubit/create_care_recipient_cubit.dart';
 import '../data/care_recipients_repository.dart';
@@ -61,89 +62,91 @@ class _CreateCareRecipientViewState extends State<_CreateCareRecipientView> {
             .showSnackBar(const SnackBar(content: Text('Cadastro salvo.')));
         context.go('/pessoas/${state.createdId}');
       },
-      child: Scaffold(
-        body: SafeArea(
+      child: HeaderPage(
+        leading: HeaderBackButton(onPressed: () => context.go('/')),
+        title: 'Nova pessoa',
+        heroHeight: 108,
+        hero: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PageBar(
-                children: [PageBackButton(onPressed: () => context.go('/'))],
+              Text(
+                'Quem você vai cuidar?',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  color: AppColors.cream,
+                ),
               ),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'Quem você vai cuidar?',
-                              style: theme.textTheme.headlineMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Depois você cadastra os medicamentos e convida quem '
-                              'cuida junto.',
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 28),
-                            TextFormField(
-                              controller: _name,
-                              textCapitalization: TextCapitalization.words,
-                              validator: Validators.required('Informe o nome.'),
-                              decoration: const InputDecoration(
-                                labelText: 'Nome',
-                                hintText: 'Ex.: Dona Maria',
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _notes,
-                              minLines: 3,
-                              maxLines: 6,
-                              textCapitalization: TextCapitalization.sentences,
-                              decoration: const InputDecoration(
-                                labelText: 'Observações (opcional)',
-                                hintText: 'Alergias, cuidados importantes...',
-                                alignLabelWithHint: true,
-                              ),
-                            ),
-                            const SizedBox(height: 28),
-                            BlocBuilder<
-                              CreateCareRecipientCubit,
-                              CreateCareRecipientState
-                            >(
-                              builder: (context, state) => Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (state.errorMessage != null) ...[
-                                    FormError(state.errorMessage!),
-                                    const SizedBox(height: 16),
-                                  ],
-                                  SubmitButton(
-                                    label: 'Cadastrar',
-                                    isLoading: state.isSubmitting,
-                                    onPressed: _submit,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+              const SizedBox(height: 6),
+              Text(
+                'Depois você cadastra os medicamentos e chama quem cuida '
+                'junto.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.cream.withValues(alpha: 0.8),
                 ),
               ),
             ],
           ),
         ),
+        slivers: [
+          SliverContent(
+            top: 8,
+            sliver: SliverToBoxAdapter(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _name,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      validator: Validators.required('Informe o nome.'),
+                      decoration: const InputDecoration(
+                        labelText: 'Nome',
+                        hintText: 'Ex.: Dona Maria',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _notes,
+                      minLines: 3,
+                      maxLines: 6,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Observações (opcional)',
+                        hintText: 'Alergias, cuidados importantes...',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    BlocBuilder<
+                      CreateCareRecipientCubit,
+                      CreateCareRecipientState
+                    >(
+                      builder: (context, state) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (state.errorMessage != null) ...[
+                            FormError(state.errorMessage!),
+                            const SizedBox(height: 16),
+                          ],
+                          SubmitButton(
+                            label: 'Cadastrar',
+                            isLoading: state.isSubmitting,
+                            onPressed: _submit,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

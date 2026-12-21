@@ -64,9 +64,28 @@ class DemoCareRecipientsRepository implements CareRecipientsRepository {
       name: 'Dona Maria',
       notes: 'Alérgica a dipirona. Toma os remédios sozinha.',
       isAdmin: true,
+      caregiverCount: 4,
     ),
-    const CareRecipient(id: 'demo-joao', name: 'Seu João', isAdmin: false),
+    const CareRecipient(
+      id: 'demo-joao',
+      name: 'Seu João',
+      isAdmin: false,
+      caregiverCount: 2,
+    ),
   ];
+
+  static const _caregivers = {
+    'demo-maria': [
+      Caregiver(userId: 'demo-hugo', name: 'Hugo', isAdmin: true),
+      Caregiver(userId: 'demo-ana', name: 'Ana', isAdmin: false),
+      Caregiver(userId: 'demo-bia', name: 'Bia', isAdmin: false),
+      Caregiver(userId: 'demo-pedro', name: 'Pedro', isAdmin: false),
+    ],
+    'demo-joao': [
+      Caregiver(userId: 'demo-ana', name: 'Ana', isAdmin: true),
+      Caregiver(userId: 'demo-hugo', name: 'Hugo', isAdmin: false),
+    ],
+  };
 
   @override
   Future<List<CareRecipient>> fetchAll() async {
@@ -82,11 +101,8 @@ class DemoCareRecipientsRepository implements CareRecipientsRepository {
 
   @override
   Future<List<Caregiver>> fetchCaregivers(String careRecipientId) async =>
-      const [
-        Caregiver(userId: 'demo-hugo', name: 'Hugo', isAdmin: true),
-        Caregiver(userId: 'demo-ana', name: 'Ana', isAdmin: false),
-        Caregiver(userId: 'demo-pedro', name: 'Pedro', isAdmin: false),
-      ];
+      _caregivers[careRecipientId] ??
+      [Caregiver(userId: _me.id, name: _me.name, isAdmin: true)];
 
   @override
   Future<String> create({required String name, String? notes}) async {

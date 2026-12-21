@@ -1,4 +1,5 @@
 import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   // Clean URLs on the web (/convite/abc instead of /#/convite/abc).
   usePathUrlStrategy();
   Intl.defaultLocale = 'pt_BR';
+  await initializeDateFormatting('pt_BR');
 
   Env.ensureLoaded();
   await Supabase.initialize(

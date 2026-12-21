@@ -1,16 +1,19 @@
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion.dart';
-import '../../../core/widgets/page_bar.dart';
 import '../../../core/widgets/person_figure.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../auth/cubit/auth_cubit.dart';
+import '../../auth/widgets/account_sheet.dart';
 import '../cubit/care_recipients_cubit.dart';
 import '../data/care_recipient.dart';
 import '../data/care_recipients_repository.dart';
@@ -38,7 +41,24 @@ class _CareRecipientsView extends StatelessWidget {
       builder: (context, state) {
         final hasItems =
             state.status == LoadStatus.success && state.items.isNotEmpty;
-        return Scaffold(
+        return HeaderPage(
+          leading: const Padding(
+            padding: EdgeInsets.only(left: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BrandBadge(size: 38),
+                SizedBox(width: 10),
+                BrandWordmark(height: 17, color: AppColors.cream),
+              ],
+            ),
+          ),
+          trailing: const Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: AccountButton(),
+          ),
+          hero: const _Greeting(),
+          heroHeight: 92,
           floatingActionButton: hasItems
               ? FloatingActionButton.extended(
                   onPressed: () => context.go('/pessoas/nova'),
@@ -46,55 +66,76 @@ class _CareRecipientsView extends StatelessWidget {
                   label: const Text('Cadastrar pessoa'),
                 )
               : null,
-          body: SafeArea(
-            child: Column(
-              children: [
-                const _TopBar(),
-                Expanded(
-                  child: switch (state.status) {
-                    LoadStatus.loading => const _LoadingList(),
-                    LoadStatus.failure => EmptyState(
-                      title: 'Não foi possível carregar',
-                      message: state.errorMessage ?? 'Verifique sua conexão.',
-                      action: 'Tentar de novo',
-                      onAction: () =>
-                          context.read<CareRecipientsCubit>().load(),
-                    ),
-                    LoadStatus.success when state.items.isEmpty => EmptyState(
-                      title: 'Quem você vai cuidar?',
-                      message:
-                          'Cadastre a pessoa e depois chame quem divide o '
-                          'cuidado com você.',
-                      action: 'Cadastrar pessoa',
-                      onAction: () => context.go('/pessoas/nova'),
-                    ),
-                    LoadStatus.success => _CareRecipientList(
-                      items: state.items,
-                    ),
-                  },
+          slivers: switch (state.status) {
+            LoadStatus.loading => const [_LoadingList()],
+            LoadStatus.failure => [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  title: 'Não foi possível carregar',
+                  message: state.errorMessage ?? 'Verifique sua conexão.',
+                  action: 'Tentar de novo',
+                  onAction: () => context.read<CareRecipientsCubit>().load(),
                 ),
-              ],
-            ),
-          ),
+              ),
+            ],
+            LoadStatus.success when state.items.isEmpty => [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  title: 'Quem você vai cuidar?',
+                  message:
+                      'Cadastre a pessoa e depois chame quem divide o '
+                      'cuidado com você.',
+                  action: 'Cadastrar pessoa',
+                  onAction: () => context.go('/pessoas/nova'),
+                ),
+              ),
+            ],
+            LoadStatus.success => [_CareRecipientList(items: state.items)],
+          },
         );
       },
     );
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar();
+/// "Bom dia, Hugo" and today's date, in the header.
+class _Greeting extends StatelessWidget {
+  const _Greeting();
+
+  static String _hello(DateTime now) => switch (now.hour) {
+    >= 5 && < 12 => 'Bom dia',
+    >= 12 && < 18 => 'Boa tarde',
+    _ => 'Boa noite',
+  };
 
   @override
   Widget build(BuildContext context) {
-    return const PageBar(
+    final theme = Theme.of(context);
+    final user = context.select((AuthCubit cubit) => cubit.state.user);
+    final firstName = user?.name.split(' ').first;
+    final now = DateTime.now();
+    final date = DateFormat("EEEE, d 'de' MMMM").format(now);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 12),
-        BrandMark(height: 34),
-        SizedBox(width: 10),
-        BrandWordmark(height: 18),
-        Spacer(),
-        _AccountMenu(),
+        Text(
+          date[0].toUpperCase() + date.substring(1),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: AppColors.cream.withValues(alpha: 0.78),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          firstName == null ? _hello(now) : '${_hello(now)}, $firstName',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.displaySmall?.copyWith(color: AppColors.cream),
+        ),
+        const SizedBox(height: 8),
       ],
     );
   }
@@ -107,43 +148,24 @@ class _CareRecipientList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final user = context.select((AuthCubit cubit) => cubit.state.user);
-    final firstName = user?.name.split(' ').first;
     final animate = !reduceMotion(context);
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: contentMaxWidth),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 112),
-          children: [
-            Text(
-              firstName == null ? 'Olá' : 'Olá, $firstName',
-              style: theme.textTheme.headlineMedium,
+    return SliverContent(
+      bottom: 104,
+      sliver: SliverList.list(
+        children: [
+          SectionTitle('Quem você cuida', count: items.length),
+          const SizedBox(height: 14),
+          for (final (index, item) in items.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: animate
+                  ? _CareRecipientCard(item: item)
+                        .animate(delay: (90 * index).ms)
+                        .fadeIn(duration: 320.ms)
+                        .slideY(begin: 0.1, curve: Curves.easeOutCubic)
+                  : _CareRecipientCard(item: item),
             ),
-            const SizedBox(height: 4),
-            Text(
-              items.length == 1
-                  ? 'Você cuida de 1 pessoa.'
-                  : 'Você cuida de ${items.length} pessoas.',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 24),
-            for (final (index, item) in items.indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: animate
-                    ? _CareRecipientCard(item: item)
-                          .animate(delay: (80 * index).ms)
-                          .fadeIn(duration: 300.ms)
-                          .slideY(begin: 0.08, curve: Curves.easeOutCubic)
-                    : _CareRecipientCard(item: item),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -157,46 +179,67 @@ class _CareRecipientCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.go('/pessoas/${item.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              PersonFigure(seed: item.id, size: 56),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.name, style: theme.textTheme.titleMedium),
-                    if (item.notes != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        item.notes!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+    final count = item.caregiverCount;
+    return AppCard(
+      onTap: () => context.go('/pessoas/${item.id}'),
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
+            child: Row(
+              children: [
+                PersonFigure(seed: item.id, size: 58),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.name, style: theme.textTheme.titleLarge),
+                      if (item.notes != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          item.notes!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.inkSoft,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                    const SizedBox(height: 8),
-                    Text(
-                      item.isAdmin ? 'Você administra' : 'Você cuida junto',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: PersonFigure.colorFor(item.id),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.inkSoft),
-            ],
+                const Icon(Icons.chevron_right_rounded, color: AppColors.line),
+              ],
+            ),
           ),
-        ),
+          const Divider(indent: 16, endIndent: 16),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: Row(
+              children: [
+                PeopleStack(count: count, size: 28),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    switch (count) {
+                      1 => 'Só você cuida, por enquanto',
+                      2 => 'Você e mais 1 pessoa',
+                      _ => 'Você e mais ${count - 1} pessoas',
+                    },
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.inkSoft,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -207,62 +250,17 @@ class _LoadingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            const SkeletonBox(width: 180, height: 32),
-            const SizedBox(height: 10),
-            const SkeletonBox(width: 220, height: 18),
-            const SizedBox(height: 28),
-            for (var i = 0; i < 3; i++) ...[
-              const SkeletonBox(height: 92, radius: AppRadius.card),
-              const SizedBox(height: 12),
-            ],
+    return SliverContent(
+      sliver: SliverList.list(
+        children: [
+          const SkeletonBox(width: 190, height: 26),
+          const SizedBox(height: 16),
+          for (var i = 0; i < 2; i++) ...[
+            const SkeletonBox(height: 136, radius: AppRadius.card),
+            const SizedBox(height: 14),
           ],
-        ),
+        ],
       ),
-    );
-  }
-}
-
-class _AccountMenu extends StatelessWidget {
-  const _AccountMenu();
-
-  @override
-  Widget build(BuildContext context) {
-    final user = context.select((AuthCubit cubit) => cubit.state.user);
-    final theme = Theme.of(context);
-    return PopupMenuButton<void>(
-      tooltip: 'Sua conta',
-      position: PopupMenuPosition.under,
-      icon: PersonFigure(seed: user?.id ?? '', size: 40),
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          enabled: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(user?.name ?? '', style: theme.textTheme.titleSmall),
-              Text(user?.email ?? '', style: theme.textTheme.bodySmall),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          onTap: () => context.read<AuthCubit>().signOut(),
-          child: const Row(
-            children: [
-              Icon(Icons.logout_rounded, size: 20),
-              SizedBox(width: 12),
-              Text('Sair'),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

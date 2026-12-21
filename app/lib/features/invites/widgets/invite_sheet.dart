@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/state/submit_status.dart';
+import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/form_error.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../care_recipients/data/care_recipient.dart';
@@ -18,14 +19,6 @@ Future<void> showInviteSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: AppColors.cream,
-    constraints: const BoxConstraints(maxWidth: 560),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadius.block),
-      ),
-    ),
     builder: (_) => BlocProvider(
       create: (_) => InviteCubit(repository)..create(careRecipient.id),
       child: _InviteSheet(careRecipient: careRecipient),
@@ -72,8 +65,11 @@ class _InviteSheetState extends State<_InviteSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const Center(child: BrandHands(width: 128)),
+                const SizedBox(height: 18),
                 Text(
                   'Convite para cuidar junto',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 8),
@@ -81,6 +77,7 @@ class _InviteSheetState extends State<_InviteSheet> {
                   'Quem abrir este link passa a cuidar de '
                   '${widget.careRecipient.name} com você. Ele vale por 7 dias '
                   'e serve para uma pessoa.',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -94,20 +91,28 @@ class _InviteSheetState extends State<_InviteSheet> {
                   ),
                   SubmitStatus.success => Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 16,
+                      horizontal: 14,
+                      vertical: 14,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.white,
                       borderRadius: BorderRadius.circular(AppRadius.control),
-                      border: Border.all(color: AppColors.line),
+                      boxShadow: AppShadows.card,
                     ),
-                    child: SelectableText(
-                      state.link!,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.teal,
-                      ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.link_rounded, color: AppColors.orange),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SelectableText(
+                            state.link!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.teal,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 },

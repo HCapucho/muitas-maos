@@ -7,6 +7,7 @@ class CareRecipient extends Equatable {
     required this.name,
     this.notes,
     required this.isAdmin,
+    this.caregiverCount = 1,
   });
 
   final String id;
@@ -16,8 +17,11 @@ class CareRecipient extends Equatable {
   /// The logged user is the admin of this person (created it).
   final bool isAdmin;
 
+  /// How many people take care of this person, the logged user included.
+  final int caregiverCount;
+
   @override
-  List<Object?> get props => [id, name, notes, isAdmin];
+  List<Object?> get props => [id, name, notes, isAdmin, caregiverCount];
 }
 
 /// Someone who takes care of a person (tbl_cuidadores + tbl_usuarios).

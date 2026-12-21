@@ -62,7 +62,7 @@ class _SignInViewState extends State<_SignInView> {
       title: 'Entrar',
       subtitle: from != null && from.startsWith('/convite/')
           ? 'Entre ou crie sua conta para aceitar o convite.'
-          : 'Cuidar fica leve quando é de muitas mãos.',
+          : null,
       child: AutofillGroup(
         child: Form(
           key: _formKey,

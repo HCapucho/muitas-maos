@@ -11,7 +11,9 @@ class SupabaseCareRecipientsRepository implements CareRecipientsRepository {
   final SupabaseClient _client;
 
   static const _careRecipientColumns =
-      'tp_papel, pessoa:tbl_pessoas_cuidadas!inner(id, nm_pessoa_cuidada, ds_observacao)';
+      'tp_papel, pessoa:tbl_pessoas_cuidadas!inner('
+      'id, nm_pessoa_cuidada, ds_observacao, '
+      'cuidadores:tbl_cuidadores(count))';
 
   String get _userId => _client.auth.currentUser!.id;
 
@@ -83,11 +85,16 @@ class SupabaseCareRecipientsRepository implements CareRecipientsRepository {
 
   static CareRecipient _toCareRecipient(Map<String, dynamic> row) {
     final person = row['pessoa'] as Map<String, dynamic>;
+    // The embedded count comes as [{count: n}].
+    final counts = person['cuidadores'] as List<dynamic>? ?? const [];
     return CareRecipient(
       id: person['id'] as String,
       name: person['nm_pessoa_cuidada'] as String,
       notes: person['ds_observacao'] as String?,
       isAdmin: row['tp_papel'] == 'admin',
+      caregiverCount: counts.isEmpty
+          ? 1
+          : (counts.first as Map<String, dynamic>)['count'] as int,
     );
   }
 }

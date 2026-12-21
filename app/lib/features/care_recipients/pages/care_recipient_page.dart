@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_header.dart';
+import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion.dart';
-import '../../../core/widgets/page_bar.dart';
 import '../../../core/widgets/person_figure.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/widgets/tag.dart';
 import '../../auth/cubit/auth_cubit.dart';
 import '../../invites/widgets/invite_sheet.dart';
 import '../cubit/care_recipient_cubit.dart';
@@ -39,33 +42,105 @@ class _CareRecipientView extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<CareRecipientCubit, CareRecipientState>(
       builder: (context, state) {
-        return Scaffold(
-          body: SafeArea(
-            child: Column(
-              children: [
-                PageBar(
-                  children: [PageBackButton(onPressed: () => context.go('/'))],
+        final careRecipient = state.careRecipient;
+        final loaded = state.status == LoadStatus.success;
+        return HeaderPage(
+          leading: HeaderBackButton(onPressed: () => context.go('/')),
+          title: careRecipient?.name,
+          heroHeight: 100,
+          hero: loaded
+              ? _Hero(careRecipient: careRecipient!)
+              : const _HeroLoading(),
+          slivers: switch (state.status) {
+            LoadStatus.loading => const [_Loading()],
+            LoadStatus.failure => [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  title: 'Não foi possível abrir',
+                  message: state.errorMessage ?? 'Verifique sua conexão.',
+                  action: 'Tentar de novo',
+                  onAction: () => context.read<CareRecipientCubit>().load(),
                 ),
-                Expanded(
-                  child: switch (state.status) {
-                    LoadStatus.loading => const _Loading(),
-                    LoadStatus.failure => EmptyState(
-                      title: 'Não foi possível abrir',
-                      message: state.errorMessage ?? 'Verifique sua conexão.',
-                      action: 'Tentar de novo',
-                      onAction: () => context.read<CareRecipientCubit>().load(),
-                    ),
-                    LoadStatus.success => _Details(
-                      careRecipient: state.careRecipient!,
-                      caregivers: state.caregivers,
-                    ),
-                  },
+              ),
+            ],
+            LoadStatus.success => [
+              _Details(
+                careRecipient: careRecipient!,
+                caregivers: state.caregivers,
+              ),
+            ],
+          },
+        );
+      },
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero({required this.careRecipient});
+
+  final CareRecipient careRecipient;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          PersonFigure(seed: careRecipient.id, size: 72),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  careRecipient.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: AppColors.cream,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Tag.onDark(
+                  careRecipient.isAdmin
+                      ? 'Você administra'
+                      : 'Você cuida junto',
                 ),
               ],
             ),
           ),
-        );
-      },
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroLoading extends StatelessWidget {
+  const _HeroLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          SkeletonBox.onDark(width: 72, height: 72, radius: 23),
+          SizedBox(width: 16),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox.onDark(width: 170, height: 28),
+              SizedBox(height: 10),
+              SkeletonBox.onDark(width: 110, height: 22, radius: 11),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -78,114 +153,184 @@ class _Details extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final myId = context.select((AuthCubit cubit) => cubit.state.user?.id);
     final animate = !reduceMotion(context);
+    void invite() => showInviteSheet(context, careRecipient);
 
     final sections = <Widget>[
-      // Header
-      Row(
-        children: [
-          PersonFigure(seed: careRecipient.id, size: 76),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Text(
-              careRecipient.name,
-              style: theme.textTheme.headlineMedium,
-            ),
-          ),
-        ],
-      ),
-      if (careRecipient.notes != null)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.sand,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.info_outline_rounded, color: AppColors.orange),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  careRecipient.notes!,
-                  style: theme.textTheme.bodyLarge,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-      // Caregivers
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Quem cuida', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  for (final (index, caregiver) in caregivers.indexed)
-                    ListTile(
-                      leading: PersonFigure(
-                        seed: caregiver.userId,
-                        size: 40,
-                        color:
-                            AppColors.people[index % AppColors.people.length],
-                      ),
-                      title: Text(
-                        caregiver.userId == myId
-                            ? '${caregiver.name} (você)'
-                            : caregiver.name,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      subtitle: caregiver.isAdmin
-                          ? Text('Administra', style: theme.textTheme.bodySmall)
-                          : null,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-
-      _InviteCard(onInvite: () => showInviteSheet(context, careRecipient)),
-
-      // Next features
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Em breve', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 12),
-          const _ComingSoonGrid(),
-        ],
-      ),
+      if (careRecipient.notes != null) _Notes(careRecipient.notes!),
+      if (caregivers.length <= 1) _InviteCard(onInvite: invite),
+      _Caregivers(caregivers: caregivers, onInvite: invite),
+      const _ComingSoon(),
     ];
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: contentMaxWidth),
-        child: ListView.separated(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
-          itemCount: sections.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 24),
-          itemBuilder: (context, index) => animate
-              ? sections[index]
-                    .animate(delay: (70 * index).ms)
-                    .fadeIn(duration: 300.ms)
-                    .slideY(begin: 0.06, curve: Curves.easeOutCubic)
-              : sections[index],
-        ),
+    return SliverContent(
+      sliver: SliverList.separated(
+        itemCount: sections.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 28),
+        itemBuilder: (context, index) => animate
+            ? sections[index]
+                  .animate(delay: (80 * index).ms)
+                  .fadeIn(duration: 320.ms)
+                  .slideY(begin: 0.06, curve: Curves.easeOutCubic)
+            : sections[index],
       ),
     );
   }
 }
 
+class _Notes extends StatelessWidget {
+  const _Notes(this.notes);
+
+  final String notes;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.sand,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(
+              color: AppColors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.sticky_note_2_rounded,
+              size: 20,
+              color: AppColors.orange,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Observações', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 2),
+                Text(notes, style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Caregivers extends StatelessWidget {
+  const _Caregivers({required this.caregivers, required this.onInvite});
+
+  final List<Caregiver> caregivers;
+  final VoidCallback onInvite;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final myId = context.select((AuthCubit cubit) => cubit.state.user?.id);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle('Quem cuida', count: caregivers.length),
+        const SizedBox(height: 14),
+        AppCard(
+          padding: const EdgeInsets.only(top: 6),
+          child: Column(
+            children: [
+              for (final (index, caregiver) in caregivers.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      PersonFigure(
+                        seed: caregiver.userId,
+                        size: 44,
+                        circle: true,
+                        color:
+                            AppColors.people[index % AppColors.people.length],
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              caregiver.name,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            if (caregiver.isAdmin)
+                              Text(
+                                'Administra',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: AppColors.inkSoft,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (caregiver.userId == myId)
+                        const Tag('você', color: AppColors.orange),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 6),
+              // Alone: the invite card above already does this.
+              if (caregivers.length > 1) ...[
+                const Divider(),
+                InkWell(
+                  onTap: onInvite,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: const BoxDecoration(
+                            color: AppColors.sand,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.person_add_alt_1_rounded,
+                            color: AppColors.teal,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Text(
+                          'Chamar mais alguém',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: AppColors.teal,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shown while the user still takes care alone.
 class _InviteCard extends StatelessWidget {
   const _InviteCard({required this.onInvite});
 
@@ -195,36 +340,29 @@ class _InviteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
       decoration: BoxDecoration(
-        color: AppColors.teal,
+        color: AppColors.peachSoft,
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.volunteer_activism_rounded,
-            color: AppColors.peach,
-            size: 32,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Chame quem cuida junto',
-            style: theme.textTheme.titleLarge?.copyWith(color: AppColors.white),
-          ),
+          const BrandHands(width: 112),
+          const SizedBox(height: 14),
+          Text('Chame quem cuida junto', style: theme.textTheme.titleLarge),
           const SizedBox(height: 6),
           Text(
             'Mande um link para irmãos, netos ou quem ajuda no dia a dia.',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.white.withValues(alpha: 0.85),
+              color: AppColors.inkSoft,
             ),
           ),
           const SizedBox(height: 18),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.white,
-              foregroundColor: AppColors.teal,
+              backgroundColor: AppColors.orange,
+              foregroundColor: AppColors.white,
             ),
             onPressed: onInvite,
             icon: const Icon(Icons.link_rounded),
@@ -236,8 +374,8 @@ class _InviteCard extends StatelessWidget {
   }
 }
 
-class _ComingSoonGrid extends StatelessWidget {
-  const _ComingSoonGrid();
+class _ComingSoon extends StatelessWidget {
+  const _ComingSoon();
 
   static const _items = [
     (Icons.medication_rounded, 'Medicamentos'),
@@ -249,35 +387,51 @@ class _ComingSoonGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      mainAxisExtent: 96,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (icon, label) in _items)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: AppColors.line, width: 1.5),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(icon, color: AppColors.inkSoft),
-                Text(
-                  label,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppColors.inkSoft,
-                  ),
+        const SectionTitle('Em breve'),
+        const SizedBox(height: 14),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          mainAxisExtent: 122,
+          children: [
+            for (final (icon, label) in _items)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.sand.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
                 ),
-              ],
-            ),
-          ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, color: AppColors.teal, size: 21),
+                    ),
+                    Text(
+                      label,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -288,28 +442,15 @@ class _Loading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: contentMaxWidth),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          physics: const NeverScrollableScrollPhysics(),
-          children: const [
-            Row(
-              children: [
-                SkeletonBox(width: 76, height: 76, radius: 24),
-                SizedBox(width: 18),
-                SkeletonBox(width: 180, height: 30),
-              ],
-            ),
-            SizedBox(height: 28),
-            SkeletonBox(height: 64, radius: AppRadius.card),
-            SizedBox(height: 24),
-            SkeletonBox(width: 140, height: 24),
-            SizedBox(height: 12),
-            SkeletonBox(height: 120, radius: AppRadius.card),
-          ],
-        ),
+    return const SliverContent(
+      sliver: SliverList(
+        delegate: SliverChildListDelegate.fixed([
+          SkeletonBox(height: 72, radius: AppRadius.card),
+          SizedBox(height: 28),
+          SkeletonBox(width: 150, height: 26),
+          SizedBox(height: 14),
+          SkeletonBox(height: 190, radius: AppRadius.card),
+        ]),
       ),
     );
   }

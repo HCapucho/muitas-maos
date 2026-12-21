@@ -12,6 +12,7 @@ abstract final class AppColors {
   static const ink = Color(0xFF22302F); // text
   static const inkSoft = Color(0xFF5E6B69); // secondary text
   static const white = Color(0xFFFFFFFF);
+  static const peachSoft = Color(0xFFFCE8D6); // warm highlight blocks
 
   /// Colors used for people (avatars), in the logo order.
   static const people = [teal, orange, peach];
@@ -22,6 +23,18 @@ abstract final class AppRadius {
   static const block = 28.0;
   static const card = 20.0;
   static const control = 14.0;
+}
+
+/// Shadows tinted with the brand teal (never plain grey).
+abstract final class AppShadows {
+  static const card = [
+    BoxShadow(color: Color(0x120F4446), blurRadius: 24, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x0A0F4446), blurRadius: 2, offset: Offset(0, 1)),
+  ];
+
+  static const raised = [
+    BoxShadow(color: Color(0x290F4446), blurRadius: 18, offset: Offset(0, 6)),
+  ];
 }
 
 abstract final class AppTheme {
@@ -123,6 +136,10 @@ abstract final class AppTheme {
         displayColor: AppColors.ink,
       ),
       scaffoldBackgroundColor: AppColors.cream,
+      // Warm, teal-tinted touch feedback instead of the default grey.
+      splashColor: AppColors.teal.withValues(alpha: 0.08),
+      highlightColor: AppColors.teal.withValues(alpha: 0.05),
+      hoverColor: AppColors.teal.withValues(alpha: 0.03),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.cream,
         foregroundColor: AppColors.ink,
@@ -236,6 +253,24 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.block),
         ),
       ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.cream,
+        surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Color(0x660F4446),
+        showDragHandle: true,
+        dragHandleColor: AppColors.line,
+        constraints: BoxConstraints(maxWidth: 560),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.block),
+          ),
+        ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.line,
+        thickness: 1,
+        space: 1,
+      ),
       popupMenuTheme: PopupMenuThemeData(
         color: AppColors.white,
         shape: RoundedRectangleBorder(
@@ -251,9 +286,7 @@ abstract final class AppTheme {
           fontSize: 16,
           fontWeight: FontWeight.w800,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.control),
-        ),
+        shape: const StadiumBorder(),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: AppColors.teal,
