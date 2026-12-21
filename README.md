@@ -52,8 +52,8 @@ leitura nem serviço pago envolvido.
 ```
 muitas-maos/
 ├── app/                      # app Flutter (ainda não criado)
-├── db/                       # scripts SQL do banco, rodados em ordem no Supabase
-│   └── 001_medicamento_cmed.sql
+├── supabase/                 # configuração da Supabase CLI
+│   └── migrations/           # scripts SQL do banco, aplicados em ordem com `supabase db push`
 ├── tools/
 │   └── ImportaCmed/          # importador da tabela CMED/ANVISA (C#)
 ├── dados/                    # registro da última importação (gerado pelo workflow)
@@ -64,7 +64,8 @@ muitas-maos/
 
 ## Rodando o importador na sua máquina
 
-Pré-requisitos: .NET 10 e um banco Postgres com o script `db/001_medicamento_cmed.sql` já aplicado.
+Pré-requisitos: .NET 10 e um banco Postgres com o script `supabase/migrations/20261221120000_medicamento_cmed.sql` já
+aplicado.
 
 ```bash
 export SUPABASE_DB_URL="Host=localhost;Database=muitas_maos;Username=postgres;Password=..."
