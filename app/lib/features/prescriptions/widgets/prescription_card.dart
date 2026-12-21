@@ -86,7 +86,26 @@ class PrescriptionCard extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 6),
-                    Tag(validity.label, color: validity.color),
+                    Row(
+                      children: [
+                        Tag(validity.label, color: validity.color),
+                        if (prescription.photoPath != null) ...[
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.photo_camera_rounded,
+                            size: 16,
+                            color: AppColors.inkSoft,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Com foto',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: AppColors.inkSoft,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ),

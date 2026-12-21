@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
@@ -17,6 +20,7 @@ import '../../medications/cubit/medications_cubit.dart';
 import '../cubit/prescriptions_cubit.dart';
 import '../data/prescription.dart';
 import '../data/prescriptions_repository.dart';
+import '../widgets/prescription_photo.dart';
 
 class PrescriptionFormPage extends StatelessWidget {
   const PrescriptionFormPage({super.key, this.prescriptionId});
@@ -49,6 +53,13 @@ class _FormViewState extends State<_FormView> {
   Set<String> _medicationIds = {};
   bool _filled = false;
 
+  /// Saved photo, the one on screen, and whether it changed.
+  String? _photoPath;
+  Uint8List? _photoBytes;
+  String _photoExtension = 'jpg';
+  bool _photoChanged = false;
+  bool _loadingPhoto = false;
+
   bool get _editing => widget.prescriptionId != null;
 
   @override
@@ -74,7 +85,57 @@ class _FormViewState extends State<_FormView> {
     _issuedOn = prescription.issuedOn;
     _validUntil = prescription.validUntil;
     _medicationIds = prescription.medicationIds.toSet();
+    _photoPath = prescription.photoPath;
+    if (_photoPath != null) _downloadPhoto(_photoPath!);
   }
+
+  Future<void> _downloadPhoto(String path) async {
+    final repository = context.read<PrescriptionsRepository>();
+    _loadingPhoto = true;
+    try {
+      final bytes = await repository.downloadPhoto(path);
+      if (mounted && !_photoChanged) setState(() => _photoBytes = bytes);
+    } on AppException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    } finally {
+      if (mounted) setState(() => _loadingPhoto = false);
+    }
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 2000,
+        maxHeight: 2000,
+        imageQuality: 80,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final mime = file.mimeType ?? '';
+      setState(() {
+        _photoBytes = bytes;
+        _photoExtension = switch (mime) {
+          'image/png' => 'png',
+          'image/webp' => 'webp',
+          'image/heic' => 'heic',
+          _ => 'jpg',
+        };
+        _photoChanged = true;
+        _loadingPhoto = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'Não foi possível abrir a câmera ou a galeria.');
+      }
+    }
+  }
+
+  void _removePhoto() => setState(() {
+    _photoBytes = null;
+    _photoChanged = true;
+    _loadingPhoto = false;
+  });
 
   Future<DateTime?> _pick(DateTime? initial) {
     final today = Format.today();
@@ -87,13 +148,6 @@ class _FormViewState extends State<_FormView> {
   }
 
   Future<void> _save() async {
-    final draft = PrescriptionDraft(
-      doctor: _doctor.text,
-      issuedOn: _issuedOn,
-      validUntil: _validUntil,
-      notes: _notes.text,
-      medicationIds: _medicationIds.toList(),
-    );
     final repository = context.read<PrescriptionsRepository>();
     final cubit = context.read<PrescriptionsCubit>();
     final careRecipientId = context.read<CareRecipientCubit>().careRecipientId;
@@ -107,11 +161,40 @@ class _FormViewState extends State<_FormView> {
           'A validade não pode ser antes da data da receita.',
         );
       }
-      await repository.save(
-        careRecipientId,
-        draft,
-        prescriptionId: widget.prescriptionId,
-      );
+
+      // A new photo goes up first; the prescription then points to it.
+      final oldPhoto = _photoPath;
+      var photoPath = _photoChanged ? null : oldPhoto;
+      String? uploaded;
+      final bytes = _photoBytes;
+      if (_photoChanged && bytes != null) {
+        uploaded = await repository.uploadPhoto(
+          careRecipientId,
+          bytes,
+          extension: _photoExtension,
+        );
+        photoPath = uploaded;
+      }
+      try {
+        await repository.save(
+          careRecipientId,
+          PrescriptionDraft(
+            doctor: _doctor.text,
+            issuedOn: _issuedOn,
+            validUntil: _validUntil,
+            notes: _notes.text,
+            medicationIds: _medicationIds.toList(),
+            photoPath: photoPath,
+          ),
+          prescriptionId: widget.prescriptionId,
+        );
+      } on AppException {
+        if (uploaded != null) await _deleteQuietly(repository, uploaded);
+        rethrow;
+      }
+      if (_photoChanged && oldPhoto != null) {
+        await _deleteQuietly(repository, oldPhoto);
+      }
       await cubit.load(quiet: true);
     });
     if (!ok || !mounted) return;
@@ -133,12 +216,26 @@ class _FormViewState extends State<_FormView> {
     final back = '${context.personPath}/receitas';
     try {
       await repository.delete(widget.prescriptionId!);
+      final photo = _photoPath;
+      if (photo != null) await _deleteQuietly(repository, photo);
       await cubit.load(quiet: true);
       if (!mounted) return;
       showMessage(context, 'Receita apagada.');
       context.go(back);
     } on AppException catch (error) {
       if (mounted) showMessage(context, error.message);
+    }
+  }
+
+  /// A leftover file is not worth an error on screen.
+  static Future<void> _deleteQuietly(
+    PrescriptionsRepository repository,
+    String path,
+  ) async {
+    try {
+      await repository.deletePhoto(path);
+    } on AppException {
+      // Ignored on purpose.
     }
   }
 
@@ -230,6 +327,15 @@ class _FormViewState extends State<_FormView> {
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: AppColors.inkSoft,
                   ),
+                ),
+                const SizedBox(height: 24),
+                Text('Foto da receita', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 10),
+                PrescriptionPhotoField(
+                  bytes: _photoBytes,
+                  loading: _loadingPhoto,
+                  onPick: _pickPhoto,
+                  onRemove: _removePhoto,
                 ),
                 const SizedBox(height: 24),
                 Text(

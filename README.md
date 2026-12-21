@@ -20,19 +20,20 @@ O Muitas Mãos junta essas informações num lugar só, onde todos os cuidadores
   Quem cuida chama os outros por um link de convite.
 - **Medicamentos** com dose por período do dia (jejum, manhã, almoço, tarde, noite, ao deitar), em dias escolhidos da
   semana, inclusive meio comprimido. Sem horário fixo, fica como "só quando precisa".
-- **Busca na lista da ANVISA** pelo nome, pelo princípio ativo ou pelos números do código de barras, que preenche
-  nome, dosagem e quantidade na caixa. Remédio manipulado se cadastra à mão.
+- **Busca na lista da ANVISA** pelo nome, pelo princípio ativo ou pelo código de barras, lido com a câmera ou
+  digitado, que preenche nome, dosagem e quantidade na caixa. Remédio manipulado se cadastra à mão.
 - **Caixinha da semana**: o que vai em cada espaço, dia a dia, e o botão **"Enchi a caixinha"**, que tira do estoque
   de casa o que foi para a caixinha.
 - **"Comprei"** em caixas, com o valor e quem pagou (um cuidador ou a própria pessoa), e **"Contei"**, para acertar o
   estoque com o que tem em casa.
 - **Previsão de quando o medicamento acaba**, contando o que já está na caixinha.
-- **Receitas** com validade, os medicamentos que cobrem e aviso quando estão perto de vencer.
+- **Receitas** com validade, foto, os medicamentos que cobrem e aviso quando estão perto de vencer. A foto fica
+  num armazenamento privado: só quem cuida da pessoa consegue ver.
 - **Consultas e exames**, com quem vai acompanhar ("Eu vou") e o que ficou combinado.
 - **Histórico** de quem fez cada coisa: compras, caixinhas, contagens e mudanças de dose (antes e depois).
 - **Resumo da pessoa**: caixinha, medicamentos acabando, próxima consulta e receitas vencendo, numa tela só.
 
-Os avisos aparecem dentro do app. Notificação no celular e foto da receita ficam para depois.
+Os avisos aparecem dentro do app. Notificação no celular fica para depois.
 
 ## Como o cadastro pelo código de barras funciona
 
@@ -43,15 +44,17 @@ Uma rotina agendada no GitHub Actions baixa essa tabela todo mês e atualiza o b
 barras da caixa (ou digita o nome), o app procura no banco e já preenche nome, princípio ativo, dosagem e quantidade
 na caixa. A busca ignora acentos e maiúsculas. Não há custo por consulta nem serviço pago envolvido.
 
-Por enquanto os números do código de barras são digitados. Ler com a câmera depende de uma biblioteca nova e fica para
-uma próxima etapa.
+A câmera lê o código com o `mobile_scanner`. No navegador, ele usa o leitor de código de barras do próprio navegador
+(Chrome, Edge, Safari 17+); onde não houver, baixa o leitor `zxing-wasm` (cerca de 2 MB) da CDN jsDelivr no primeiro
+uso. No Android, a leitura é feita pelo ML Kit do Google, que vai junto com o app.
 
 ## Tecnologias
 
 | Parte | Tecnologia | Situação |
 |---|---|---|
 | App (web, Android e iOS) | Flutter 3.50 (fixado com FVM), `material_ui`, `go_router`, `flutter_bloc` (Cubit), `flutter_svg`, `flutter_animate` | em uso |
-| Banco, login e API | Supabase (Postgres) | em uso |
+| Banco, login, API e fotos | Supabase (Postgres e Storage) | em uso |
+| Câmera e fotos | `mobile_scanner` (código de barras), `image_picker` (foto da receita) | em uso |
 | Hospedagem do app | Cloudflare Pages ([muitasmaos.pages.dev](https://muitasmaos.pages.dev)) | em uso |
 | Importação da tabela da ANVISA | C# / .NET 10 com Npgsql | pronto |
 | Automação | GitHub Actions | pronto |

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../core/errors/app_exception.dart';
 import '../core/format/format.dart';
 import '../features/appointments/data/appointment.dart';
@@ -27,6 +29,7 @@ class DemoCareData {
   final _appointments = <String, List<Appointment>>{};
   final _prescriptions = <String, List<Prescription>>{};
   final _actions = <String, List<CareAction>>{};
+  final _photos = <String, Uint8List>{};
   var _nextId = 1;
 
   String _id(String prefix) => 'demo-$prefix-${_nextId++}';
@@ -746,6 +749,7 @@ class DemoPrescriptionsRepository implements PrescriptionsRepository {
       validUntil: draft.validUntil,
       notes: DemoCareData._blankToNull(draft.notes),
       medicationIds: draft.medicationIds,
+      photoPath: draft.photoPath,
     );
     final index = list.indexWhere((item) => item.id == id);
     if (index == -1) {
@@ -770,6 +774,31 @@ class DemoPrescriptionsRepository implements PrescriptionsRepository {
     for (final list in _data._prescriptions.values) {
       list.removeWhere((item) => item.id == prescriptionId);
     }
+  }
+
+  @override
+  Future<String> uploadPhoto(
+    String careRecipientId,
+    Uint8List bytes, {
+    required String extension,
+  }) async {
+    await _data._wait();
+    final path = '$careRecipientId/${_data._id('foto')}.$extension';
+    _data._photos[path] = bytes;
+    return path;
+  }
+
+  @override
+  Future<Uint8List> downloadPhoto(String path) async {
+    await _data._wait();
+    final bytes = _data._photos[path];
+    if (bytes == null) throw const AppException('Foto não encontrada.');
+    return bytes;
+  }
+
+  @override
+  Future<void> deletePhoto(String path) async {
+    _data._photos.remove(path);
   }
 }
 

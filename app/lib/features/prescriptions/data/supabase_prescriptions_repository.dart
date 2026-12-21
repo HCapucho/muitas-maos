@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/supabase_errors.dart';
@@ -16,6 +19,7 @@ class SupabasePrescriptionsRepository implements PrescriptionsRepository {
             .from('tbl_receitas')
             .select(
               'id, nm_medico, dt_emissao, dt_validade, ds_observacao, '
+              'ds_caminho_foto, '
               'medicamentos:crz_receitas_medicamentos(id_medicamento)',
             )
             .eq('id_pessoa_cuidada', careRecipientId)
@@ -29,6 +33,7 @@ class SupabasePrescriptionsRepository implements PrescriptionsRepository {
               issuedOn: _date(row['dt_emissao']),
               validUntil: _date(row['dt_validade']),
               notes: row['ds_observacao'] as String?,
+              photoPath: row['ds_caminho_foto'] as String?,
               medicationIds: [
                 for (final link in row['medicamentos'] as List<dynamic>)
                   (link as Map<String, dynamic>)['id_medicamento'] as String,
@@ -53,6 +58,7 @@ class SupabasePrescriptionsRepository implements PrescriptionsRepository {
         'p_dt_validade': _dateText(draft.validUntil),
         'p_ds_observacao': _blankToNull(draft.notes),
         'p_id_medicamentos': draft.medicationIds,
+        'p_ds_caminho_foto': draft.photoPath,
       },
     );
     return id;
@@ -62,6 +68,47 @@ class SupabasePrescriptionsRepository implements PrescriptionsRepository {
   Future<void> delete(String prescriptionId) => guardSupabase(
     () => _client.from('tbl_receitas').delete().eq('id', prescriptionId),
   );
+
+  StorageFileApi get _photos => _client.storage.from('receitas');
+
+  @override
+  Future<String> uploadPhoto(
+    String careRecipientId,
+    Uint8List bytes, {
+    required String extension,
+  }) => guardSupabase(() async {
+    // The first folder is the person: the storage rules check it.
+    final path = '$careRecipientId/${_randomName()}.$extension';
+    await _photos.uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: _contentType(extension)),
+    );
+    return path;
+  });
+
+  @override
+  Future<Uint8List> downloadPhoto(String path) =>
+      guardSupabase(() => _photos.download(path));
+
+  @override
+  Future<void> deletePhoto(String path) =>
+      guardSupabase(() => _photos.remove([path]));
+
+  static String _randomName() {
+    final random = Random.secure();
+    return [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+  }
+
+  static String _contentType(String extension) => switch (extension) {
+    'png' => 'image/png',
+    'webp' => 'image/webp',
+    'heic' => 'image/heic',
+    _ => 'image/jpeg',
+  };
 
   static DateTime? _date(Object? value) =>
       value == null ? null : DateTime.parse(value as String);

@@ -18,6 +18,7 @@ import '../cubit/medications_cubit.dart';
 import '../data/medication.dart';
 import '../data/medications_repository.dart';
 import '../widgets/dose_editor.dart';
+import 'barcode_scanner_page.dart';
 
 /// Registers a medication (searching the ANVISA list first) or edits one.
 class MedicationFormPage extends StatelessWidget {
@@ -113,6 +114,17 @@ class _FormViewState extends State<_FormView> {
     );
   }
 
+  /// Barcode read by the camera: picks the result when it is the only one.
+  String? _scanned;
+
+  Future<void> _scan() async {
+    final digits = await scanBarcode(context);
+    if (digits == null || !mounted) return;
+    _search.text = digits;
+    _scanned = digits;
+    context.read<CmedSearchBloc>().add(CmedQueryChanged(digits));
+  }
+
   void _choose(CmedProduct product) {
     setState(() {
       _fillFrom(product.toDraft());
@@ -206,11 +218,23 @@ class _FormViewState extends State<_FormView> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
               child: _searching
-                  ? _SearchStep(
-                      key: const ValueKey('search'),
-                      controller: _search,
-                      onChoose: _choose,
-                      onTypeByHand: _typeByHand,
+                  ? BlocListener<CmedSearchBloc, CmedSearchState>(
+                      listenWhen: (previous, current) =>
+                          current.status == CmedSearchStatus.done &&
+                          current.query == _scanned,
+                      listener: (context, state) {
+                        _scanned = null;
+                        if (state.results.length == 1) {
+                          _choose(state.results.single);
+                        }
+                      },
+                      child: _SearchStep(
+                        key: const ValueKey('search'),
+                        controller: _search,
+                        onChoose: _choose,
+                        onTypeByHand: _typeByHand,
+                        onScan: _scan,
+                      ),
                     )
                   : _form(context),
             ),
@@ -391,11 +415,13 @@ class _SearchStep extends StatelessWidget {
     required this.controller,
     required this.onChoose,
     required this.onTypeByHand,
+    required this.onScan,
   });
 
   final TextEditingController controller;
   final ValueChanged<CmedProduct> onChoose;
   final VoidCallback onTypeByHand;
+  final VoidCallback onScan;
 
   @override
   Widget build(BuildContext context) {
@@ -409,11 +435,23 @@ class _SearchStep extends StatelessWidget {
           textInputAction: TextInputAction.search,
           onChanged: (text) =>
               context.read<CmedSearchBloc>().add(CmedQueryChanged(text)),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Nome ou código de barras',
             hintText: 'Ex.: losartana 50',
-            prefixIcon: Icon(Icons.search_rounded),
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: IconButton(
+              tooltip: 'Ler código de barras com a câmera',
+              onPressed: onScan,
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+            ),
           ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.orange),
+          onPressed: onScan,
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          label: const Text('Ler código de barras da caixa'),
         ),
         const SizedBox(height: 8),
         BlocBuilder<CmedSearchBloc, CmedSearchState>(
@@ -441,10 +479,12 @@ class _SearchStep extends StatelessWidget {
                   CmedSearchStatus.failure => _Hint(
                     text: state.errorMessage ?? 'Não foi possível buscar.',
                   ),
-                  _ when state.results.isEmpty && !busy => const _Hint(
-                    text:
-                        'Nada encontrado. Confira o nome ou cadastre à mão: '
-                        'remédio manipulado não está na lista.',
+                  _ when state.results.isEmpty && !busy => _Hint(
+                    text: RegExp(r'^\d+$').hasMatch(state.query)
+                        ? 'Esse código não está na lista da ANVISA. Busque '
+                              'pelo nome ou cadastre à mão.'
+                        : 'Nada encontrado. Confira o nome ou cadastre à mão: '
+                              'remédio manipulado não está na lista.',
                   ),
                   _ => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

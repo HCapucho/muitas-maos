@@ -24,6 +24,13 @@ AppException mapSupabaseError(Object error) {
     });
   }
 
+  if (error is StorageException) {
+    return const AppException(
+      'Não foi possível enviar ou abrir a foto. Verifique sua conexão e tente '
+      'de novo.',
+    );
+  }
+
   if (error is PostgrestException) {
     // Messages raised by our database functions are already in Portuguese.
     if (error.code == 'P0001') return AppException(error.message);
