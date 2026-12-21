@@ -2,9 +2,11 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/state/load_status.dart';
 import '../data/care_recipient.dart';
 import '../data/care_recipients_repository.dart';
-import 'care_recipients_cubit.dart' show LoadStatus;
+
+export '../../../core/state/load_status.dart';
 
 part 'care_recipient_state.dart';
 
@@ -16,8 +18,11 @@ class CareRecipientCubit extends Cubit<CareRecipientState> {
   final CareRecipientsRepository _repository;
   final String careRecipientId;
 
-  Future<void> load() async {
-    emit(const CareRecipientState());
+  /// [quiet] keeps the current content on screen while reloading.
+  Future<void> load({bool quiet = false}) async {
+    if (!quiet || state.status != LoadStatus.success) {
+      emit(const CareRecipientState());
+    }
     try {
       final careRecipient = await _repository.fetchById(careRecipientId);
       final caregivers = await _repository.fetchCaregivers(careRecipientId);

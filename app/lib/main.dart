@@ -6,9 +6,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'core/config/env.dart';
+import 'features/appointments/data/supabase_appointments_repository.dart';
 import 'features/auth/data/supabase_auth_repository.dart';
 import 'features/care_recipients/data/supabase_care_recipients_repository.dart';
+import 'features/history/data/supabase_history_repository.dart';
 import 'features/invites/data/supabase_invites_repository.dart';
+import 'features/medications/data/supabase_medications_repository.dart';
+import 'features/prescriptions/data/supabase_prescriptions_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +35,10 @@ Future<void> main() async {
       authRepository: SupabaseAuthRepository(client),
       careRecipientsRepository: SupabaseCareRecipientsRepository(client),
       invitesRepository: SupabaseInvitesRepository(client),
+      medicationsRepository: SupabaseMedicationsRepository(client),
+      appointmentsRepository: SupabaseAppointmentsRepository(client),
+      prescriptionsRepository: SupabasePrescriptionsRepository(client),
+      historyRepository: SupabaseHistoryRepository(client),
     ),
   );
 }

@@ -1,7 +1,5 @@
 part of 'care_recipients_cubit.dart';
 
-enum LoadStatus { loading, success, failure }
-
 class CareRecipientsState extends Equatable {
   const CareRecipientsState({
     this.status = LoadStatus.loading,

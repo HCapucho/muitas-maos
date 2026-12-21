@@ -1,0 +1,35 @@
+import 'medication.dart';
+
+abstract interface class MedicationsRepository {
+  /// All medications of the person (active and suspended), with doses and
+  /// stock, and the last time the pillbox was filled.
+  Future<MedicationsSnapshot> fetchAll(String careRecipientId);
+
+  /// Returns the new id.
+  Future<String> create(String careRecipientId, MedicationDraft draft);
+
+  /// Changes the data and replaces all doses.
+  Future<void> update(String medicationId, MedicationDraft draft);
+
+  /// Suspends (false) or takes the medication again (true).
+  Future<void> setActive(String medicationId, {required bool active});
+
+  /// [quantity] in the medication unit (boxes × units per box).
+  /// [paidBy] is a caregiver; [paidByCareRecipient] the person themself.
+  Future<void> registerPurchase(
+    String medicationId, {
+    required double quantity,
+    double? price,
+    String? paidBy,
+    bool paidByCareRecipient = false,
+  });
+
+  /// Someone counted what is at home: sets the stock to [quantity].
+  Future<void> adjustStock(String medicationId, double quantity);
+
+  /// "Enchi a caixinha": takes from the stock the doses of the next [days].
+  Future<void> registerFill(String careRecipientId, int days);
+
+  /// ANVISA products by name, active ingredient or barcode.
+  Future<List<CmedProduct>> searchCmed(String query);
+}

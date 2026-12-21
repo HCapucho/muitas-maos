@@ -226,6 +226,48 @@ class SliverContent extends StatelessWidget {
   }
 }
 
+/// Hero of a page inside a person: the person name above the page title.
+class SectionHero extends StatelessWidget {
+  const SectionHero({super.key, required this.title, this.context});
+
+  final String title;
+
+  /// Small text above the title (usually the person name).
+  final String? context;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final above = this.context;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (above != null)
+            Text(
+              above,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.cream.withValues(alpha: 0.78),
+              ),
+            ),
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              color: AppColors.cream,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Back arrow for the teal header.
 class HeaderBackButton extends StatelessWidget {
   const HeaderBackButton({super.key, required this.onPressed});
@@ -248,14 +290,16 @@ class HeaderBackButton extends StatelessWidget {
 
 /// Title of a block of content, with an optional count beside it.
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.count});
+  const SectionTitle(this.text, {super.key, this.count, this.trailing});
 
   final String text;
   final int? count;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final count = this.count;
+    final trailing = this.trailing;
     return Row(
       children: [
         Text(text, style: Theme.of(context).textTheme.titleLarge),
@@ -274,6 +318,7 @@ class SectionTitle extends StatelessWidget {
             ),
           ),
         ],
+        if (trailing != null) ...[const Spacer(), trailing],
       ],
     );
   }

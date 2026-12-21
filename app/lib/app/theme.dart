@@ -13,6 +13,7 @@ abstract final class AppColors {
   static const inkSoft = Color(0xFF5E6B69); // secondary text
   static const white = Color(0xFFFFFFFF);
   static const peachSoft = Color(0xFFFCE8D6); // warm highlight blocks
+  static const danger = Color(0xFFB3412E); // out of stock, expired
 
   /// Colors used for people (avatars), in the logo order.
   static const people = [teal, orange, peach];
@@ -263,6 +264,42 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(AppRadius.block),
+          ),
+        ),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: AppColors.cream,
+        surfaceTintColor: Colors.transparent,
+        headerForegroundColor: AppColors.ink,
+        dividerColor: AppColors.line,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.block),
+        ),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: AppColors.cream,
+        hourMinuteColor: AppColors.white,
+        dialBackgroundColor: AppColors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.block),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size.fromHeight(50)),
+          side: const WidgetStatePropertyAll(BorderSide(color: AppColors.line)),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.teal
+                : AppColors.white,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.white
+                : AppColors.ink,
+          ),
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(fontFamily: _font, fontWeight: FontWeight.w700),
           ),
         ),
       ),

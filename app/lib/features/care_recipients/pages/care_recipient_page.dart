@@ -15,28 +15,13 @@ import '../../../core/widgets/tag.dart';
 import '../../auth/cubit/auth_cubit.dart';
 import '../../invites/widgets/invite_sheet.dart';
 import '../cubit/care_recipient_cubit.dart';
-import '../cubit/care_recipients_cubit.dart' show LoadStatus;
+import 'care_recipient_summary.dart';
 import '../data/care_recipient.dart';
-import '../data/care_recipients_repository.dart';
 
+/// The person's main page: what needs attention now, shortcuts to each
+/// part, and who takes care.
 class CareRecipientPage extends StatelessWidget {
-  const CareRecipientPage({super.key, required this.id});
-
-  final String id;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) =>
-          CareRecipientCubit(context.read<CareRecipientsRepository>(), id)
-            ..load(),
-      child: const _CareRecipientView(),
-    );
-  }
-}
-
-class _CareRecipientView extends StatelessWidget {
-  const _CareRecipientView();
+  const CareRecipientPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -158,9 +143,10 @@ class _Details extends StatelessWidget {
 
     final sections = <Widget>[
       if (careRecipient.notes != null) _Notes(careRecipient.notes!),
+      const CareAttention(),
+      const CareShortcuts(),
       if (caregivers.length <= 1) _InviteCard(onInvite: invite),
       _Caregivers(caregivers: caregivers, onInvite: invite),
-      const _ComingSoon(),
     ];
 
     return SliverContent(
@@ -370,69 +356,6 @@ class _InviteCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon();
-
-  static const _items = [
-    (Icons.medication_rounded, 'Medicamentos'),
-    (Icons.calendar_view_week_rounded, 'Caixinha da semana'),
-    (Icons.description_rounded, 'Receitas'),
-    (Icons.event_rounded, 'Consultas e exames'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionTitle('Em breve'),
-        const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          padding: EdgeInsets.zero,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          mainAxisExtent: 122,
-          children: [
-            for (final (icon, label) in _items)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.sand.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: AppColors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(icon, color: AppColors.teal, size: 21),
-                    ),
-                    Text(
-                      label,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: AppColors.inkSoft,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }

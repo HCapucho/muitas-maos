@@ -14,19 +14,25 @@ o remédio acaba, se a receita ainda vale ou quem ficou de levar no exame. A con
 
 O Muitas Mãos junta essas informações num lugar só, onde todos os cuidadores veem e registram o que fizeram.
 
-## O que a primeira versão vai fazer
+## O que o app faz
 
-- **Vários cuidadores** para a mesma pessoa, sem rodízio: qualquer um enche a caixinha ou compra o remédio.
-- **Remédios** com dose por período (inclusive meio comprimido) e um guia de como montar a caixinha.
-- **Cadastro pelo código de barras** da caixa, com confirmação antes de salvar e cadastro manual quando o remédio
-  não for encontrado.
-- **"Enchi a caixinha"**, que desconta do estoque, e **"Comprei"**, que registra quem pagou.
-- **Previsão de quando o remédio acaba** e aviso de que está na hora de encher a caixinha.
-- **Receitas** com data de validade.
-- **Consultas e exames**, com quem vai levar ou acompanhar.
-- **Histórico** de mudanças de dose e de quem fez cada ação.
+- **Vários cuidadores** para a mesma pessoa, sem rodízio: qualquer um enche a caixinha ou compra o medicamento.
+  Quem cuida chama os outros por um link de convite.
+- **Medicamentos** com dose por período do dia (jejum, manhã, almoço, tarde, noite, ao deitar), em dias escolhidos da
+  semana, inclusive meio comprimido. Sem horário fixo, fica como "só quando precisa".
+- **Busca na lista da ANVISA** pelo nome, pelo princípio ativo ou pelos números do código de barras, que preenche
+  nome, dosagem e quantidade na caixa. Remédio manipulado se cadastra à mão.
+- **Caixinha da semana**: o que vai em cada espaço, dia a dia, e o botão **"Enchi a caixinha"**, que tira do estoque
+  de casa o que foi para a caixinha.
+- **"Comprei"** em caixas, com o valor e quem pagou (um cuidador ou a própria pessoa), e **"Contei"**, para acertar o
+  estoque com o que tem em casa.
+- **Previsão de quando o medicamento acaba**, contando o que já está na caixinha.
+- **Receitas** com validade, os medicamentos que cobrem e aviso quando estão perto de vencer.
+- **Consultas e exames**, com quem vai acompanhar ("Eu vou") e o que ficou combinado.
+- **Histórico** de quem fez cada coisa: compras, caixinhas, contagens e mudanças de dose (antes e depois).
+- **Resumo da pessoa**: caixinha, medicamentos acabando, próxima consulta e receitas vencendo, numa tela só.
 
-Os avisos aparecem dentro do app. Notificação no celular fica para depois da primeira versão.
+Os avisos aparecem dentro do app. Notificação no celular e foto da receita ficam para depois.
 
 ## Como o cadastro pelo código de barras funciona
 
@@ -34,16 +40,19 @@ A ANVISA publica, como dado aberto, a tabela de preços de medicamentos da CMED.
 código de barras (EAN), o nome comercial, o princípio ativo, o laboratório e a apresentação (forma, dose e quantidade).
 
 Uma rotina agendada no GitHub Actions baixa essa tabela todo mês e atualiza o banco. Quando o cuidador lê o código de
-barras da caixa, o app procura o código no banco e já preenche nome, princípio ativo e apresentação. Não há custo por
-leitura nem serviço pago envolvido.
+barras da caixa (ou digita o nome), o app procura no banco e já preenche nome, princípio ativo, dosagem e quantidade
+na caixa. A busca ignora acentos e maiúsculas. Não há custo por consulta nem serviço pago envolvido.
+
+Por enquanto os números do código de barras são digitados. Ler com a câmera depende de uma biblioteca nova e fica para
+uma próxima etapa.
 
 ## Tecnologias
 
 | Parte | Tecnologia | Situação |
 |---|---|---|
-| App (web, Android e iOS) | Flutter 3.50 (fixado com FVM), `material_ui`, `go_router`, `flutter_bloc` (Cubit), `flutter_svg`, `flutter_animate` | em construção |
+| App (web, Android e iOS) | Flutter 3.50 (fixado com FVM), `material_ui`, `go_router`, `flutter_bloc` (Cubit), `flutter_svg`, `flutter_animate` | em uso |
 | Banco, login e API | Supabase (Postgres) | em uso |
-| Hospedagem do app | Cloudflare Pages | planejado |
+| Hospedagem do app | Cloudflare Pages ([muitasmaos.pages.dev](https://muitasmaos.pages.dev)) | em uso |
 | Importação da tabela da ANVISA | C# / .NET 10 com Npgsql | pronto |
 | Automação | GitHub Actions | pronto |
 
@@ -51,12 +60,19 @@ leitura nem serviço pago envolvido.
 
 ```
 muitas-maos/
-├── app/                      # app Flutter (web)
+├── app/                      # app Flutter (web, Android e iOS)
 │   └── lib/
 │       ├── app/              # MaterialApp, tema e rotas
 │       ├── core/             # configuração, componentes visuais e itens comuns
 │       ├── demo/             # dados de exemplo para o modo demonstração
 │       └── features/         # uma pasta por funcionalidade: data/, cubit/, pages/, widgets/
+│           ├── auth/         # login, conta e senha
+│           ├── care_recipients/  # pessoas cuidadas e o resumo de cada uma
+│           ├── invites/      # convite por link
+│           ├── medications/  # medicamentos, doses, estoque e caixinha
+│           ├── appointments/ # consultas e exames
+│           ├── prescriptions/    # receitas
+│           └── history/      # histórico de quem fez o quê
 │   └── assets/               # logo (brand/) e fonte Nunito (fonts/)
 ├── supabase/                 # configuração da Supabase CLI
 │   └── migrations/           # scripts SQL do banco, aplicados em ordem com `supabase db push`
@@ -65,7 +81,8 @@ muitas-maos/
 ├── dados/                    # registro da última importação (gerado pelo workflow)
 └── .github/
     └── workflows/
-        └── importa-cmed.yml  # importação mensal, todo dia 10
+        ├── importa-cmed.yml  # importação mensal, todo dia 10
+        └── publica-app.yml   # publica o app no Cloudflare Pages a cada mudança em app/
 ```
 
 ## Rodando o app na sua máquina
@@ -111,7 +128,9 @@ fvm dart run flutter_native_splash:create
   `widgets/`.
 - O repositório é uma interface com uma implementação para o Supabase. Se um dia existir uma API própria, só a
   implementação muda.
-- Estado com Cubit. Bloc com eventos só onde houver busca enquanto se digita.
+- Estado com Cubit. Bloc com eventos só onde houver busca enquanto se digita (busca na lista da ANVISA).
+- As páginas de uma pessoa (`/pessoas/:id/...`) dividem os mesmos dados: a pessoa, os medicamentos, as consultas e as
+  receitas carregam uma vez e se atualizam depois de cada mudança.
 
 ## Rodando o importador na sua máquina
 
