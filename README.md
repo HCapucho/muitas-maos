@@ -64,8 +64,8 @@ muitas-maos/
 
 ## Rodando o importador na sua máquina
 
-Pré-requisitos: .NET 10 e um banco Postgres com o script `supabase/migrations/20261221120000_medicamento_cmed.sql` já
-aplicado.
+Pré-requisitos: .NET 10 e um banco Postgres com as migrações `supabase/migrations/20261221120000_base.sql` e
+`20261221120100_medicamentos_cmed.sql` já aplicadas.
 
 ```bash
 export SUPABASE_DB_URL="Host=localhost;Database=muitas_maos;Username=postgres;Password=..."

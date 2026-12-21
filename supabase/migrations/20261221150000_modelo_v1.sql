@@ -1,8 +1,8 @@
--- Modelo da v1: usuários, pessoas cuidadas, cuidadores, convites, medicamentos, doses, ações (histórico),
--- estoque, receitas e compromissos (consultas e exames).
+-- Modelo da v1: pessoas cuidadas, cuidadores, convites, medicamentos, doses, ações (histórico), estoque, receitas
+-- e compromissos (consultas e exames). Nomenclatura descrita em 20261221120000_base.sql.
 --
 -- Regras de acesso: cada usuário só enxerga e altera as pessoas que cuida. Só o admin apaga a pessoa ou remove
--- cuidadores. O histórico (tabela acao) não pode ser alterado nem apagado pelo app.
+-- cuidadores. O histórico (tbl_acoes) não pode ser alterado nem apagado pelo app.
 --
 -- Fuso horário do app: America/Sao_Paulo.
 
@@ -10,15 +10,15 @@
 -- Tipos
 ------------------------------------------------------------------------------------------------------------------------
 
-create type public.papel_cuidador as enum ('admin', 'membro');
+create type public.tp_papel as enum ('admin', 'membro');
 
-create type public.periodo as enum ('jejum', 'manha', 'almoco', 'tarde', 'noite', 'ao_deitar');
+create type public.tp_periodo as enum ('jejum', 'manha', 'almoco', 'tarde', 'noite', 'ao_deitar');
 
-create type public.unidade_medicamento as enum (
+create type public.tp_unidade as enum (
   'comprimido', 'capsula', 'gota', 'ml', 'sache', 'ampola', 'adesivo', 'aplicacao', 'unidade'
 );
 
-create type public.tipo_acao as enum (
+create type public.tp_acao as enum (
   'enchimento',
   'compra',
   'ajuste_estoque',
@@ -31,238 +31,253 @@ create type public.tipo_acao as enum (
   'cuidador_entrou'
 );
 
-create type public.tipo_compromisso as enum ('consulta', 'exame');
+create type public.tp_compromisso as enum ('consulta', 'exame');
 
-create type public.situacao_compromisso as enum ('agendado', 'realizado', 'cancelado');
+create type public.tp_situacao_compromisso as enum ('agendado', 'realizado', 'cancelado');
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Tabelas
 ------------------------------------------------------------------------------------------------------------------------
 
--- E-mail e senha ficam no login do Supabase (auth.users). Aqui fica o que o app mostra.
-create table public.usuario (
-  id        uuid primary key references auth.users (id) on delete cascade,
-  nome      text not null,
-  email     text,
-  criado_em timestamptz not null default now()
+create table public.tbl_pessoas_cuidadas (
+  id                uuid primary key default gen_random_uuid(),
+  nm_pessoa_cuidada text not null,
+  ds_observacao     text,
+  dt_criado_em      timestamptz not null default now(),
+  id_criado_por     uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em  timestamptz not null default now(),
+  id_atualizado_por uuid references public.tbl_usuarios (id) on delete set null
 );
 
-create table public.pessoa_cuidada (
-  id          uuid primary key default gen_random_uuid(),
-  nome        text not null,
-  observacoes text,
-  criado_por  uuid references public.usuario (id) on delete set null default auth.uid(),
-  criado_em   timestamptz not null default now()
+create table public.tbl_cuidadores (
+  id                uuid primary key default gen_random_uuid(),
+  id_pessoa_cuidada uuid not null references public.tbl_pessoas_cuidadas (id) on delete cascade,
+  id_usuario        uuid not null references public.tbl_usuarios (id) on delete cascade,
+  tp_papel          public.tp_papel not null default 'membro',
+  dt_criado_em      timestamptz not null default now(),
+  id_criado_por     uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em  timestamptz not null default now(),
+  id_atualizado_por uuid references public.tbl_usuarios (id) on delete set null,
+  unique (id_pessoa_cuidada, id_usuario)
 );
 
-create table public.cuidador (
-  pessoa_cuidada_id uuid not null references public.pessoa_cuidada (id) on delete cascade,
-  usuario_id        uuid not null references public.usuario (id) on delete cascade,
-  papel             public.papel_cuidador not null default 'membro',
-  entrou_em         timestamptz not null default now(),
-  primary key (pessoa_cuidada_id, usuario_id)
-);
-
-create index cuidador_usuario_idx on public.cuidador (usuario_id);
+create index tbl_cuidadores_id_usuario_idx on public.tbl_cuidadores (id_usuario);
 
 -- Link de convite: vale 7 dias e só pode ser usado uma vez.
-create table public.convite (
+create table public.tbl_convites (
   id                uuid primary key default gen_random_uuid(),
-  pessoa_cuidada_id uuid not null references public.pessoa_cuidada (id) on delete cascade,
-  codigo            text not null unique default replace(gen_random_uuid()::text, '-', ''),
-  criado_por        uuid references public.usuario (id) on delete set null default auth.uid(),
-  criado_em         timestamptz not null default now(),
-  expira_em         timestamptz not null default now() + interval '7 days',
-  usado_por         uuid references public.usuario (id) on delete set null,
-  usado_em          timestamptz
+  id_pessoa_cuidada uuid not null references public.tbl_pessoas_cuidadas (id) on delete cascade,
+  cd_convite        text not null unique default replace(gen_random_uuid()::text, '-', ''),
+  dt_expiracao      timestamptz not null default now() + interval '7 days',
+  id_usado_por      uuid references public.tbl_usuarios (id) on delete set null,
+  dt_uso            timestamptz,
+  dt_criado_em      timestamptz not null default now(),
+  id_criado_por     uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em  timestamptz not null default now(),
+  id_atualizado_por uuid references public.tbl_usuarios (id) on delete set null
 );
 
-create table public.medicamento (
-  id                   uuid primary key default gen_random_uuid(),
-  pessoa_cuidada_id    uuid not null references public.pessoa_cuidada (id) on delete cascade,
-  nome                 text not null,
-  principio_ativo      text,
-  apresentacao         text,
-  unidade              public.unidade_medicamento not null default 'comprimido',
-  quantidade_por_caixa numeric(10, 2) check (quantidade_por_caixa > 0),
-  codigo_ggrem         text,    -- cópia do código da tabela da ANVISA (medicamento_cmed), sem chave estrangeira
-  foto_path            text,    -- caminho da foto no Storage
-  ativo                boolean not null default true,
-  observacoes          text,
-  criado_em            timestamptz not null default now()
+create index tbl_convites_id_pessoa_cuidada_idx on public.tbl_convites (id_pessoa_cuidada);
+
+create table public.tbl_medicamentos (
+  id                 uuid primary key default gen_random_uuid(),
+  id_pessoa_cuidada  uuid not null references public.tbl_pessoas_cuidadas (id) on delete cascade,
+  ds_medicamento     text not null,
+  ds_principio_ativo text,
+  ds_apresentacao    text,
+  tp_unidade         public.tp_unidade not null default 'comprimido',
+  qt_por_caixa       numeric(10, 2) check (qt_por_caixa > 0),
+  cd_ggrem           text,    -- cópia do código da tabela da ANVISA (tbl_medicamentos_cmed), sem chave estrangeira
+  ds_caminho_foto    text,    -- caminho da foto no Storage
+  fl_ativo           boolean not null default true,
+  ds_observacao      text,
+  dt_criado_em       timestamptz not null default now(),
+  id_criado_por      uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em   timestamptz not null default now(),
+  id_atualizado_por  uuid references public.tbl_usuarios (id) on delete set null
 );
 
-create index medicamento_pessoa_idx on public.medicamento (pessoa_cuidada_id);
+create index tbl_medicamentos_id_pessoa_cuidada_idx on public.tbl_medicamentos (id_pessoa_cuidada);
 
 -- Quanto tomar em cada período, em quais dias da semana (0 = domingo ... 6 = sábado).
 -- Medicamento sem dose é de uso "se necessário".
-create table public.dose (
-  id             uuid primary key default gen_random_uuid(),
-  medicamento_id uuid not null references public.medicamento (id) on delete cascade,
-  periodo        public.periodo not null,
-  quantidade     numeric(6, 2) not null check (quantidade > 0),   -- na unidade do medicamento; aceita 0,5
-  dias_semana    smallint[] not null default '{0,1,2,3,4,5,6}'
-                 check (cardinality(dias_semana) between 1 and 7 and dias_semana <@ '{0,1,2,3,4,5,6}')
-);
-
-create index dose_medicamento_idx on public.dose (medicamento_id);
-
--- Tudo o que alguém fez. É também o histórico do app.
-create table public.acao (
+create table public.tbl_doses (
   id                uuid primary key default gen_random_uuid(),
-  pessoa_cuidada_id uuid not null references public.pessoa_cuidada (id) on delete cascade,
-  tipo              public.tipo_acao not null,
-  feita_por         uuid references public.usuario (id) on delete set null default auth.uid(),
-  feita_em          timestamptz not null default now(),
-  medicamento_id    uuid references public.medicamento (id) on delete set null,
-  dias              smallint check (dias > 0),                 -- enchimento: para quantos dias
-  valor             numeric(10, 2) check (valor >= 0),         -- compra: quanto custou
-  pago_por          uuid references public.usuario (id) on delete set null,   -- compra: cuidador que pagou
-  pago_pela_pessoa  boolean not null default false,            -- compra: a própria pessoa cuidada pagou
-  detalhes          jsonb,                                     -- antes e depois de uma alteração, observações
-  check (not (pago_pela_pessoa and pago_por is not null))
+  id_medicamento    uuid not null references public.tbl_medicamentos (id) on delete cascade,
+  tp_periodo        public.tp_periodo not null,
+  qt_dose           numeric(6, 2) not null check (qt_dose > 0),   -- na unidade do medicamento; aceita 0,5
+  nr_dia_semana     smallint[] not null default '{0,1,2,3,4,5,6}'
+                    check (cardinality(nr_dia_semana) between 1 and 7 and nr_dia_semana <@ '{0,1,2,3,4,5,6}'),
+  dt_criado_em      timestamptz not null default now(),
+  id_criado_por     uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em  timestamptz not null default now(),
+  id_atualizado_por uuid references public.tbl_usuarios (id) on delete set null
 );
 
-create index acao_pessoa_idx on public.acao (pessoa_cuidada_id, feita_em desc);
+create index tbl_doses_id_medicamento_idx on public.tbl_doses (id_medicamento);
+
+-- Tudo o que alguém fez. É também o histórico do app: quem fez é id_criado_por, quando é dt_criado_em.
+create table public.tbl_acoes (
+  id                  uuid primary key default gen_random_uuid(),
+  id_pessoa_cuidada   uuid not null references public.tbl_pessoas_cuidadas (id) on delete cascade,
+  tp_acao             public.tp_acao not null,
+  id_medicamento      uuid references public.tbl_medicamentos (id) on delete set null,
+  nr_dias             smallint check (nr_dias > 0),                -- enchimento: para quantos dias
+  vl_compra           numeric(10, 2) check (vl_compra >= 0),       -- compra: quanto custou
+  id_pago_por         uuid references public.tbl_usuarios (id) on delete set null,   -- compra: cuidador que pagou
+  fl_pago_pela_pessoa boolean not null default false,              -- compra: a própria pessoa cuidada pagou
+  js_detalhe          jsonb,                                       -- antes e depois de uma alteração, observações
+  dt_criado_em        timestamptz not null default now(),
+  id_criado_por       uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em    timestamptz not null default now(),
+  id_atualizado_por   uuid references public.tbl_usuarios (id) on delete set null,
+  check (not (fl_pago_pela_pessoa and id_pago_por is not null))
+);
+
+create index tbl_acoes_id_pessoa_cuidada_idx on public.tbl_acoes (id_pessoa_cuidada, dt_criado_em desc);
 
 -- Quanto cada ação mexeu no estoque de cada medicamento: positivo entra, negativo sai.
-create table public.movimento_estoque (
-  id             uuid primary key default gen_random_uuid(),
-  acao_id        uuid not null references public.acao (id) on delete cascade,
-  medicamento_id uuid not null references public.medicamento (id) on delete cascade,
-  quantidade     numeric(10, 2) not null check (quantidade <> 0)
-);
-
-create index movimento_estoque_medicamento_idx on public.movimento_estoque (medicamento_id);
-create index movimento_estoque_acao_idx on public.movimento_estoque (acao_id);
-
-create table public.receita (
+create table public.tbl_movimentos_estoque (
   id                uuid primary key default gen_random_uuid(),
-  pessoa_cuidada_id uuid not null references public.pessoa_cuidada (id) on delete cascade,
-  medico            text,
-  emitida_em        date,
-  valida_ate        date,
-  foto_path         text,
-  observacoes       text,
-  criado_em         timestamptz not null default now(),
-  check (valida_ate is null or emitida_em is null or valida_ate >= emitida_em)
+  id_acao           uuid not null references public.tbl_acoes (id) on delete cascade,
+  id_medicamento    uuid not null references public.tbl_medicamentos (id) on delete cascade,
+  qt_movimento      numeric(10, 2) not null check (qt_movimento <> 0),
+  dt_criado_em      timestamptz not null default now(),
+  id_criado_por     uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em  timestamptz not null default now(),
+  id_atualizado_por uuid references public.tbl_usuarios (id) on delete set null
 );
 
-create index receita_pessoa_idx on public.receita (pessoa_cuidada_id);
+create index tbl_movimentos_estoque_id_medicamento_idx on public.tbl_movimentos_estoque (id_medicamento);
+create index tbl_movimentos_estoque_id_acao_idx on public.tbl_movimentos_estoque (id_acao);
 
-create table public.receita_medicamento (
-  receita_id     uuid not null references public.receita (id) on delete cascade,
-  medicamento_id uuid not null references public.medicamento (id) on delete cascade,
-  primary key (receita_id, medicamento_id)
+create table public.tbl_receitas (
+  id                uuid primary key default gen_random_uuid(),
+  id_pessoa_cuidada uuid not null references public.tbl_pessoas_cuidadas (id) on delete cascade,
+  nm_medico         text,
+  dt_emissao        date,
+  dt_validade       date,
+  ds_caminho_foto   text,
+  ds_observacao     text,
+  dt_criado_em      timestamptz not null default now(),
+  id_criado_por     uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em  timestamptz not null default now(),
+  id_atualizado_por uuid references public.tbl_usuarios (id) on delete set null,
+  check (dt_validade is null or dt_emissao is null or dt_validade >= dt_emissao)
 );
 
-create index receita_medicamento_medicamento_idx on public.receita_medicamento (medicamento_id);
+create index tbl_receitas_id_pessoa_cuidada_idx on public.tbl_receitas (id_pessoa_cuidada);
+
+-- Uma receita cobre vários medicamentos.
+create table public.crz_receitas_medicamentos (
+  id                uuid primary key default gen_random_uuid(),
+  id_receita        uuid not null references public.tbl_receitas (id) on delete cascade,
+  id_medicamento    uuid not null references public.tbl_medicamentos (id) on delete cascade,
+  dt_criado_em      timestamptz not null default now(),
+  id_criado_por     uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em  timestamptz not null default now(),
+  id_atualizado_por uuid references public.tbl_usuarios (id) on delete set null,
+  unique (id_receita, id_medicamento)
+);
+
+create index crz_receitas_medicamentos_id_medicamento_idx on public.crz_receitas_medicamentos (id_medicamento);
 
 -- Consultas e exames.
-create table public.compromisso (
+create table public.tbl_compromissos (
   id                uuid primary key default gen_random_uuid(),
-  pessoa_cuidada_id uuid not null references public.pessoa_cuidada (id) on delete cascade,
-  tipo              public.tipo_compromisso not null,
-  titulo            text not null,            -- ex.: "Cardiologista", "Hemograma"
-  local             text,
-  data_hora         timestamptz not null,
-  acompanhante_id   uuid references public.usuario (id) on delete set null,
-  situacao          public.situacao_compromisso not null default 'agendado',
-  observacoes       text,
-  criado_em         timestamptz not null default now()
+  id_pessoa_cuidada uuid not null references public.tbl_pessoas_cuidadas (id) on delete cascade,
+  tp_compromisso    public.tp_compromisso not null,
+  ds_compromisso    text not null,            -- ex.: "Cardiologista", "Hemograma"
+  ds_local          text,
+  dt_compromisso    timestamptz not null,
+  id_acompanhante   uuid references public.tbl_usuarios (id) on delete set null,
+  tp_situacao       public.tp_situacao_compromisso not null default 'agendado',
+  ds_observacao     text,
+  dt_criado_em      timestamptz not null default now(),
+  id_criado_por     uuid references public.tbl_usuarios (id) on delete set null,
+  dt_atualizado_em  timestamptz not null default now(),
+  id_atualizado_por uuid references public.tbl_usuarios (id) on delete set null
 );
 
-create index compromisso_pessoa_idx on public.compromisso (pessoa_cuidada_id, data_hora);
+create index tbl_compromissos_id_pessoa_cuidada_idx on public.tbl_compromissos (id_pessoa_cuidada, dt_compromisso);
+
+-- Auditoria em todas as tabelas.
+create trigger trg_auditoria before insert or update on public.tbl_pessoas_cuidadas
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.tbl_cuidadores
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.tbl_convites
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.tbl_medicamentos
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.tbl_doses
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.tbl_acoes
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.tbl_movimentos_estoque
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.tbl_receitas
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.crz_receitas_medicamentos
+  for each row execute function public.fn_auditoria();
+create trigger trg_auditoria before insert or update on public.tbl_compromissos
+  for each row execute function public.fn_auditoria();
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Funções de apoio às regras de acesso
 ------------------------------------------------------------------------------------------------------------------------
 
-create function public.eh_cuidador(p_pessoa_cuidada_id uuid)
+create function public.fn_eh_cuidador(p_id_pessoa_cuidada uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (
-    select 1 from public.cuidador c
-    where c.pessoa_cuidada_id = p_pessoa_cuidada_id and c.usuario_id = auth.uid()
+    select 1 from public.tbl_cuidadores c
+    where c.id_pessoa_cuidada = p_id_pessoa_cuidada and c.id_usuario = auth.uid()
   );
 $$;
 
-create function public.eh_admin(p_pessoa_cuidada_id uuid)
+create function public.fn_eh_admin(p_id_pessoa_cuidada uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (
-    select 1 from public.cuidador c
-    where c.pessoa_cuidada_id = p_pessoa_cuidada_id and c.usuario_id = auth.uid() and c.papel = 'admin'
+    select 1 from public.tbl_cuidadores c
+    where c.id_pessoa_cuidada = p_id_pessoa_cuidada and c.id_usuario = auth.uid() and c.tp_papel = 'admin'
   );
 $$;
 
 -- O usuário logado e o outro usuário cuidam de pelo menos uma pessoa em comum.
-create function public.cuida_junto_com(p_usuario_id uuid)
+create function public.fn_cuida_junto_com(p_id_usuario uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (
     select 1
-    from public.cuidador eu
-    join public.cuidador outro on outro.pessoa_cuidada_id = eu.pessoa_cuidada_id
-    where eu.usuario_id = auth.uid() and outro.usuario_id = p_usuario_id
+    from public.tbl_cuidadores eu
+    join public.tbl_cuidadores outro on outro.id_pessoa_cuidada = eu.id_pessoa_cuidada
+    where eu.id_usuario = auth.uid() and outro.id_usuario = p_id_usuario
   );
 $$;
 
 ------------------------------------------------------------------------------------------------------------------------
--- Gatilhos
+-- Gatilhos de regra e de histórico
 ------------------------------------------------------------------------------------------------------------------------
-
--- Cria o usuário do app quando alguém se cadastra no login do Supabase.
-create function public.cria_usuario()
-returns trigger
-language plpgsql security definer set search_path = ''
-as $$
-begin
-  insert into public.usuario (id, nome, email)
-  values (
-    new.id,
-    coalesce(nullif(trim(new.raw_user_meta_data ->> 'nome'), ''), split_part(new.email, '@', 1), 'Sem nome'),
-    new.email
-  );
-  return new;
-end;
-$$;
-
-create trigger cria_usuario
-  after insert on auth.users
-  for each row execute function public.cria_usuario();
-
-create function public.atualiza_email_usuario()
-returns trigger
-language plpgsql security definer set search_path = ''
-as $$
-begin
-  update public.usuario set email = new.email where id = new.id;
-  return new;
-end;
-$$;
-
-create trigger atualiza_email_usuario
-  after update of email on auth.users
-  for each row execute function public.atualiza_email_usuario();
 
 -- Ordena os dias da semana e impede duas doses do mesmo medicamento no mesmo período e dia.
-create function public.valida_dose()
+create function public.fn_validar_dose()
 returns trigger
 language plpgsql set search_path = ''
 as $$
 begin
-  new.dias_semana := array(select distinct d from unnest(new.dias_semana) as d order by d);
+  new.nr_dia_semana := array(select distinct d from unnest(new.nr_dia_semana) as d order by d);
 
   if exists (
-    select 1 from public.dose o
-    where o.medicamento_id = new.medicamento_id
-      and o.periodo = new.periodo
+    select 1 from public.tbl_doses o
+    where o.id_medicamento = new.id_medicamento
+      and o.tp_periodo = new.tp_periodo
       and o.id <> new.id
-      and o.dias_semana && new.dias_semana
+      and o.nr_dia_semana && new.nr_dia_semana
   ) then
     raise exception 'Já existe dose desse medicamento nesse período em um dos dias escolhidos.'
       using errcode = 'unique_violation';
@@ -272,111 +287,112 @@ begin
 end;
 $$;
 
-create trigger valida_dose
-  before insert or update on public.dose
-  for each row execute function public.valida_dose();
+create trigger trg_validar_dose
+  before insert or update on public.tbl_doses
+  for each row execute function public.fn_validar_dose();
 
--- Histórico automático de medicamentos.
-create function public.registra_acao_medicamento()
+-- Campos que mudaram entre duas versões de uma linha, sem as colunas de auditoria.
+create function public.fn_diferenca(p_antes jsonb, p_depois jsonb)
+returns jsonb
+language sql immutable set search_path = ''
+as $$
+  select case when count(*) > 0
+              then jsonb_build_object('antes', jsonb_object_agg(a.key, a.value),
+                                      'depois', jsonb_object_agg(a.key, d.value))
+         end
+  from jsonb_each(p_antes - array['dt_criado_em', 'id_criado_por', 'dt_atualizado_em', 'id_atualizado_por']) a
+  join jsonb_each(p_depois) d on d.key = a.key
+  where a.value is distinct from d.value;
+$$;
+
+create function public.fn_registrar_acao_medicamento()
 returns trigger
 language plpgsql set search_path = ''
 as $$
 declare
-  v_antes  jsonb;
-  v_depois jsonb;
+  v_diferenca jsonb;
 begin
   if tg_op = 'INSERT' then
-    insert into public.acao (pessoa_cuidada_id, tipo, medicamento_id, detalhes)
-    values (new.pessoa_cuidada_id, 'medicamento_cadastrado', new.id, jsonb_build_object('nome', new.nome));
+    insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, id_medicamento, js_detalhe)
+    values (new.id_pessoa_cuidada, 'medicamento_cadastrado', new.id,
+            jsonb_build_object('ds_medicamento', new.ds_medicamento));
     return new;
   end if;
 
-  if old.ativo and not new.ativo then
-    insert into public.acao (pessoa_cuidada_id, tipo, medicamento_id, detalhes)
-    values (new.pessoa_cuidada_id, 'medicamento_suspenso', new.id, jsonb_build_object('nome', new.nome));
+  if old.fl_ativo and not new.fl_ativo then
+    insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, id_medicamento, js_detalhe)
+    values (new.id_pessoa_cuidada, 'medicamento_suspenso', new.id,
+            jsonb_build_object('ds_medicamento', new.ds_medicamento));
     return new;
   end if;
 
-  -- Só os campos que mudaram.
-  select jsonb_object_agg(a.key, a.value), jsonb_object_agg(a.key, d.value)
-    into v_antes, v_depois
-  from jsonb_each(to_jsonb(old) - 'criado_em') a
-  join jsonb_each(to_jsonb(new) - 'criado_em') d on d.key = a.key
-  where a.value is distinct from d.value;
-
-  if v_antes is not null then
-    insert into public.acao (pessoa_cuidada_id, tipo, medicamento_id, detalhes)
-    values (new.pessoa_cuidada_id, 'medicamento_alterado', new.id,
-            jsonb_build_object('nome', new.nome, 'antes', v_antes, 'depois', v_depois));
+  v_diferenca := public.fn_diferenca(to_jsonb(old), to_jsonb(new));
+  if v_diferenca is not null then
+    insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, id_medicamento, js_detalhe)
+    values (new.id_pessoa_cuidada, 'medicamento_alterado', new.id,
+            jsonb_build_object('ds_medicamento', new.ds_medicamento) || v_diferenca);
   end if;
 
   return new;
 end;
 $$;
 
-create trigger registra_acao_medicamento
-  after insert or update on public.medicamento
-  for each row execute function public.registra_acao_medicamento();
+create trigger trg_registrar_acao_medicamento
+  after insert or update on public.tbl_medicamentos
+  for each row execute function public.fn_registrar_acao_medicamento();
 
-create function public.registra_acao_receita()
+create function public.fn_registrar_acao_receita()
 returns trigger
 language plpgsql set search_path = ''
 as $$
 begin
-  insert into public.acao (pessoa_cuidada_id, tipo, detalhes)
-  values (new.pessoa_cuidada_id, 'receita_cadastrada',
-          jsonb_build_object('receita_id', new.id, 'medico', new.medico, 'valida_ate', new.valida_ate));
+  insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, js_detalhe)
+  values (new.id_pessoa_cuidada, 'receita_cadastrada',
+          jsonb_build_object('id_receita', new.id, 'nm_medico', new.nm_medico, 'dt_validade', new.dt_validade));
   return new;
 end;
 $$;
 
-create trigger registra_acao_receita
-  after insert on public.receita
-  for each row execute function public.registra_acao_receita();
+create trigger trg_registrar_acao_receita
+  after insert on public.tbl_receitas
+  for each row execute function public.fn_registrar_acao_receita();
 
-create function public.registra_acao_compromisso()
+create function public.fn_registrar_acao_compromisso()
 returns trigger
 language plpgsql set search_path = ''
 as $$
 declare
-  v_antes  jsonb;
-  v_depois jsonb;
+  v_diferenca jsonb;
 begin
   if tg_op = 'INSERT' then
-    insert into public.acao (pessoa_cuidada_id, tipo, detalhes)
-    values (new.pessoa_cuidada_id, 'compromisso_agendado',
-            jsonb_build_object('compromisso_id', new.id, 'tipo', new.tipo, 'titulo', new.titulo,
-                               'data_hora', new.data_hora));
+    insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, js_detalhe)
+    values (new.id_pessoa_cuidada, 'compromisso_agendado',
+            jsonb_build_object('id_compromisso', new.id, 'tp_compromisso', new.tp_compromisso,
+                               'ds_compromisso', new.ds_compromisso, 'dt_compromisso', new.dt_compromisso));
     return new;
   end if;
 
-  select jsonb_object_agg(a.key, a.value), jsonb_object_agg(a.key, d.value)
-    into v_antes, v_depois
-  from jsonb_each(to_jsonb(old) - 'criado_em') a
-  join jsonb_each(to_jsonb(new) - 'criado_em') d on d.key = a.key
-  where a.value is distinct from d.value;
-
-  if v_antes is not null then
-    insert into public.acao (pessoa_cuidada_id, tipo, detalhes)
-    values (new.pessoa_cuidada_id, 'compromisso_alterado',
-            jsonb_build_object('compromisso_id', new.id, 'titulo', new.titulo,
-                               'antes', v_antes, 'depois', v_depois));
+  v_diferenca := public.fn_diferenca(to_jsonb(old), to_jsonb(new));
+  if v_diferenca is not null then
+    insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, js_detalhe)
+    values (new.id_pessoa_cuidada, 'compromisso_alterado',
+            jsonb_build_object('id_compromisso', new.id, 'ds_compromisso', new.ds_compromisso) || v_diferenca);
   end if;
 
   return new;
 end;
 $$;
 
-create trigger registra_acao_compromisso
-  after insert or update on public.compromisso
-  for each row execute function public.registra_acao_compromisso();
+create trigger trg_registrar_acao_compromisso
+  after insert or update on public.tbl_compromissos
+  for each row execute function public.fn_registrar_acao_compromisso();
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Funções chamadas pelo app
 ------------------------------------------------------------------------------------------------------------------------
 
 -- Cadastra a pessoa cuidada e torna quem cadastrou admin dela.
-create function public.criar_pessoa_cuidada(p_nome text, p_observacoes text default null)
+create function public.fn_criar_pessoa_cuidada(p_nm_pessoa_cuidada text, p_ds_observacao text default null)
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -387,11 +403,11 @@ begin
     raise exception 'É preciso estar logado.';
   end if;
 
-  insert into public.pessoa_cuidada (nome, observacoes, criado_por)
-  values (p_nome, p_observacoes, auth.uid())
+  insert into public.tbl_pessoas_cuidadas (nm_pessoa_cuidada, ds_observacao)
+  values (p_nm_pessoa_cuidada, p_ds_observacao)
   returning id into v_id;
 
-  insert into public.cuidador (pessoa_cuidada_id, usuario_id, papel)
+  insert into public.tbl_cuidadores (id_pessoa_cuidada, id_usuario, tp_papel)
   values (v_id, auth.uid(), 'admin');
 
   return v_id;
@@ -399,353 +415,367 @@ end;
 $$;
 
 -- Usa o link de convite e passa a cuidar da pessoa. Devolve o id da pessoa cuidada.
-create function public.aceitar_convite(p_codigo text)
+create function public.fn_aceitar_convite(p_cd_convite text)
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_convite public.convite;
+  v_convite public.tbl_convites;
 begin
   if auth.uid() is null then
     raise exception 'É preciso estar logado.';
   end if;
 
-  select * into v_convite from public.convite where codigo = p_codigo for update;
+  select * into v_convite from public.tbl_convites where cd_convite = p_cd_convite for update;
 
-  if not found or v_convite.usado_em is not null or v_convite.expira_em < now() then
+  if not found or v_convite.dt_uso is not null or v_convite.dt_expiracao < now() then
     raise exception 'Convite inválido, já usado ou expirado.';
   end if;
 
-  if public.eh_cuidador(v_convite.pessoa_cuidada_id) then
-    return v_convite.pessoa_cuidada_id;   -- já cuida: não gasta o convite
+  if public.fn_eh_cuidador(v_convite.id_pessoa_cuidada) then
+    return v_convite.id_pessoa_cuidada;   -- já cuida: não gasta o convite
   end if;
 
-  insert into public.cuidador (pessoa_cuidada_id, usuario_id, papel)
-  values (v_convite.pessoa_cuidada_id, auth.uid(), 'membro');
+  insert into public.tbl_cuidadores (id_pessoa_cuidada, id_usuario, tp_papel)
+  values (v_convite.id_pessoa_cuidada, auth.uid(), 'membro');
 
-  update public.convite set usado_por = auth.uid(), usado_em = now() where id = v_convite.id;
+  update public.tbl_convites set id_usado_por = auth.uid(), dt_uso = now() where id = v_convite.id;
 
-  insert into public.acao (pessoa_cuidada_id, tipo)
-  values (v_convite.pessoa_cuidada_id, 'cuidador_entrou');
+  insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao)
+  values (v_convite.id_pessoa_cuidada, 'cuidador_entrou');
 
-  return v_convite.pessoa_cuidada_id;
+  return v_convite.id_pessoa_cuidada;
 end;
 $$;
 
--- Troca todas as doses do medicamento. p_doses: [{"periodo": "manha", "quantidade": 1, "dias_semana": [1,3,5]}]
--- Sem "dias_semana", vale todo dia. Lista vazia deixa o medicamento como "se necessário".
-create function public.salvar_doses(p_medicamento_id uuid, p_doses jsonb)
+-- Troca todas as doses do medicamento.
+-- p_doses: [{"tp_periodo": "manha", "qt_dose": 1, "nr_dia_semana": [1,3,5]}]
+-- Sem "nr_dia_semana", vale todo dia. Lista vazia deixa o medicamento como "se necessário".
+create function public.fn_salvar_doses(p_id_medicamento uuid, p_doses jsonb)
 returns void
 language plpgsql set search_path = ''
 as $$
 declare
-  v_medicamento public.medicamento;
+  v_medicamento public.tbl_medicamentos;
   v_antes       jsonb;
   v_depois      jsonb;
 begin
-  select * into v_medicamento from public.medicamento where id = p_medicamento_id;
+  select * into v_medicamento from public.tbl_medicamentos where id = p_id_medicamento;
   if not found then
     raise exception 'Medicamento não encontrado.';
   end if;
 
-  select coalesce(jsonb_agg(jsonb_build_object('periodo', periodo, 'quantidade', quantidade,
-                                               'dias_semana', dias_semana) order by periodo, dias_semana), '[]')
+  select coalesce(jsonb_agg(jsonb_build_object('tp_periodo', tp_periodo, 'qt_dose', qt_dose,
+                                               'nr_dia_semana', nr_dia_semana)
+                            order by tp_periodo, nr_dia_semana), '[]')
     into v_antes
-  from public.dose where medicamento_id = p_medicamento_id;
+  from public.tbl_doses where id_medicamento = p_id_medicamento;
 
-  delete from public.dose where medicamento_id = p_medicamento_id;
+  delete from public.tbl_doses where id_medicamento = p_id_medicamento;
 
-  insert into public.dose (medicamento_id, periodo, quantidade, dias_semana)
-  select p_medicamento_id,
-         (d ->> 'periodo')::public.periodo,
-         (d ->> 'quantidade')::numeric,
-         case when jsonb_typeof(d -> 'dias_semana') = 'array'
-              then array(select jsonb_array_elements_text(d -> 'dias_semana')::smallint)
+  insert into public.tbl_doses (id_medicamento, tp_periodo, qt_dose, nr_dia_semana)
+  select p_id_medicamento,
+         (d ->> 'tp_periodo')::public.tp_periodo,
+         (d ->> 'qt_dose')::numeric,
+         case when jsonb_typeof(d -> 'nr_dia_semana') = 'array'
+              then array(select jsonb_array_elements_text(d -> 'nr_dia_semana')::smallint)
               else '{0,1,2,3,4,5,6}'::smallint[]
          end
   from jsonb_array_elements(coalesce(p_doses, '[]')) as d;
 
-  select coalesce(jsonb_agg(jsonb_build_object('periodo', periodo, 'quantidade', quantidade,
-                                               'dias_semana', dias_semana) order by periodo, dias_semana), '[]')
+  select coalesce(jsonb_agg(jsonb_build_object('tp_periodo', tp_periodo, 'qt_dose', qt_dose,
+                                               'nr_dia_semana', nr_dia_semana)
+                            order by tp_periodo, nr_dia_semana), '[]')
     into v_depois
-  from public.dose where medicamento_id = p_medicamento_id;
+  from public.tbl_doses where id_medicamento = p_id_medicamento;
 
   -- Na primeira vez (logo após o cadastro) não registra: o cadastro já está no histórico.
   if v_antes <> '[]' and v_antes is distinct from v_depois then
-    insert into public.acao (pessoa_cuidada_id, tipo, medicamento_id, detalhes)
-    values (v_medicamento.pessoa_cuidada_id, 'medicamento_alterado', p_medicamento_id,
-            jsonb_build_object('nome', v_medicamento.nome,
+    insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, id_medicamento, js_detalhe)
+    values (v_medicamento.id_pessoa_cuidada, 'medicamento_alterado', p_id_medicamento,
+            jsonb_build_object('ds_medicamento', v_medicamento.ds_medicamento,
                                'antes', jsonb_build_object('doses', v_antes),
                                'depois', jsonb_build_object('doses', v_depois)));
   end if;
 end;
 $$;
 
--- "Enchi a caixinha": desconta do estoque o que vai ser tomado nos próximos p_dias, a partir de p_inicio (hoje).
-create function public.registrar_enchimento(p_pessoa_cuidada_id uuid, p_dias integer, p_inicio date default null)
-returns uuid
-language plpgsql set search_path = ''
-as $$
-declare
-  v_inicio date := coalesce(p_inicio, (now() at time zone 'America/Sao_Paulo')::date);
-  v_acao   uuid;
-begin
-  if p_dias is null or p_dias not between 1 and 31 then
-    raise exception 'Informe de 1 a 31 dias.';
-  end if;
-
-  insert into public.acao (pessoa_cuidada_id, tipo, dias, detalhes)
-  values (p_pessoa_cuidada_id, 'enchimento', p_dias, jsonb_build_object('inicio', v_inicio))
-  returning id into v_acao;
-
-  insert into public.movimento_estoque (acao_id, medicamento_id, quantidade)
-  select v_acao, d.medicamento_id, -sum(d.quantidade)
-  from generate_series(0, p_dias - 1) as i
-  join public.dose d on extract(dow from v_inicio + i)::smallint = any (d.dias_semana)
-  join public.medicamento m on m.id = d.medicamento_id
-  where m.pessoa_cuidada_id = p_pessoa_cuidada_id and m.ativo
-  group by d.medicamento_id;
-
-  return v_acao;
-end;
-$$;
-
--- "Comprei": p_quantidade na unidade do medicamento (ex.: 2 caixas de 30 comprimidos = 60).
-create function public.registrar_compra(
-  p_medicamento_id   uuid,
-  p_quantidade       numeric,
-  p_valor            numeric default null,
-  p_pago_por         uuid default null,
-  p_pago_pela_pessoa boolean default false
+-- "Enchi a caixinha": desconta do estoque o que vai ser tomado nos próximos p_nr_dias, a partir de p_dt_inicio (hoje).
+create function public.fn_registrar_enchimento(
+  p_id_pessoa_cuidada uuid,
+  p_nr_dias           integer,
+  p_dt_inicio         date default null
 )
 returns uuid
 language plpgsql set search_path = ''
 as $$
 declare
-  v_pessoa uuid;
-  v_acao   uuid;
+  v_dt_inicio date := coalesce(p_dt_inicio, (now() at time zone 'America/Sao_Paulo')::date);
+  v_id_acao   uuid;
 begin
-  if p_quantidade is null or p_quantidade <= 0 then
-    raise exception 'Informe a quantidade comprada.';
+  if p_nr_dias is null or p_nr_dias not between 1 and 31 then
+    raise exception 'Informe de 1 a 31 dias.';
   end if;
 
-  select pessoa_cuidada_id into v_pessoa from public.medicamento where id = p_medicamento_id;
-  if v_pessoa is null then
-    raise exception 'Medicamento não encontrado.';
-  end if;
+  insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, nr_dias, js_detalhe)
+  values (p_id_pessoa_cuidada, 'enchimento', p_nr_dias, jsonb_build_object('dt_inicio', v_dt_inicio))
+  returning id into v_id_acao;
 
-  insert into public.acao (pessoa_cuidada_id, tipo, medicamento_id, valor, pago_por, pago_pela_pessoa)
-  values (v_pessoa, 'compra', p_medicamento_id, p_valor, p_pago_por, coalesce(p_pago_pela_pessoa, false))
-  returning id into v_acao;
+  insert into public.tbl_movimentos_estoque (id_acao, id_medicamento, qt_movimento)
+  select v_id_acao, d.id_medicamento, -sum(d.qt_dose)
+  from generate_series(0, p_nr_dias - 1) as i
+  join public.tbl_doses d on extract(dow from v_dt_inicio + i)::smallint = any (d.nr_dia_semana)
+  join public.tbl_medicamentos m on m.id = d.id_medicamento
+  where m.id_pessoa_cuidada = p_id_pessoa_cuidada and m.fl_ativo
+  group by d.id_medicamento;
 
-  insert into public.movimento_estoque (acao_id, medicamento_id, quantidade)
-  values (v_acao, p_medicamento_id, p_quantidade);
-
-  return v_acao;
+  return v_id_acao;
 end;
 $$;
 
--- Contou o que tem em casa: acerta o estoque para p_quantidade_atual.
-create function public.ajustar_estoque(p_medicamento_id uuid, p_quantidade_atual numeric)
+-- "Comprei": p_qt_compra na unidade do medicamento (ex.: 2 caixas de 30 comprimidos = 60).
+create function public.fn_registrar_compra(
+  p_id_medicamento      uuid,
+  p_qt_compra           numeric,
+  p_vl_compra           numeric default null,
+  p_id_pago_por         uuid default null,
+  p_fl_pago_pela_pessoa boolean default false
+)
 returns uuid
 language plpgsql set search_path = ''
 as $$
 declare
-  v_pessoa  uuid;
-  v_estoque numeric;
-  v_acao    uuid;
+  v_id_pessoa_cuidada uuid;
+  v_id_acao           uuid;
 begin
-  if p_quantidade_atual is null or p_quantidade_atual < 0 then
-    raise exception 'Informe a quantidade que tem em casa.';
+  if p_qt_compra is null or p_qt_compra <= 0 then
+    raise exception 'Informe a quantidade comprada.';
   end if;
 
-  select pessoa_cuidada_id into v_pessoa from public.medicamento where id = p_medicamento_id;
-  if v_pessoa is null then
+  select id_pessoa_cuidada into v_id_pessoa_cuidada from public.tbl_medicamentos where id = p_id_medicamento;
+  if v_id_pessoa_cuidada is null then
     raise exception 'Medicamento não encontrado.';
   end if;
 
-  select coalesce(sum(quantidade), 0) into v_estoque
-  from public.movimento_estoque where medicamento_id = p_medicamento_id;
+  insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, id_medicamento, vl_compra, id_pago_por, fl_pago_pela_pessoa)
+  values (v_id_pessoa_cuidada, 'compra', p_id_medicamento, p_vl_compra, p_id_pago_por,
+          coalesce(p_fl_pago_pela_pessoa, false))
+  returning id into v_id_acao;
 
-  if v_estoque = p_quantidade_atual then
+  insert into public.tbl_movimentos_estoque (id_acao, id_medicamento, qt_movimento)
+  values (v_id_acao, p_id_medicamento, p_qt_compra);
+
+  return v_id_acao;
+end;
+$$;
+
+-- Contou o que tem em casa: acerta o estoque para p_qt_atual.
+create function public.fn_ajustar_estoque(p_id_medicamento uuid, p_qt_atual numeric)
+returns uuid
+language plpgsql set search_path = ''
+as $$
+declare
+  v_id_pessoa_cuidada uuid;
+  v_qt_estoque        numeric;
+  v_id_acao           uuid;
+begin
+  if p_qt_atual is null or p_qt_atual < 0 then
+    raise exception 'Informe a quantidade que tem em casa.';
+  end if;
+
+  select id_pessoa_cuidada into v_id_pessoa_cuidada from public.tbl_medicamentos where id = p_id_medicamento;
+  if v_id_pessoa_cuidada is null then
+    raise exception 'Medicamento não encontrado.';
+  end if;
+
+  select coalesce(sum(qt_movimento), 0) into v_qt_estoque
+  from public.tbl_movimentos_estoque where id_medicamento = p_id_medicamento;
+
+  if v_qt_estoque = p_qt_atual then
     return null;   -- nada a acertar
   end if;
 
-  insert into public.acao (pessoa_cuidada_id, tipo, medicamento_id, detalhes)
-  values (v_pessoa, 'ajuste_estoque', p_medicamento_id,
-          jsonb_build_object('antes', v_estoque, 'depois', p_quantidade_atual))
-  returning id into v_acao;
+  insert into public.tbl_acoes (id_pessoa_cuidada, tp_acao, id_medicamento, js_detalhe)
+  values (v_id_pessoa_cuidada, 'ajuste_estoque', p_id_medicamento,
+          jsonb_build_object('antes', v_qt_estoque, 'depois', p_qt_atual))
+  returning id into v_id_acao;
 
-  insert into public.movimento_estoque (acao_id, medicamento_id, quantidade)
-  values (v_acao, p_medicamento_id, p_quantidade_atual - v_estoque);
+  insert into public.tbl_movimentos_estoque (id_acao, id_medicamento, qt_movimento)
+  values (v_id_acao, p_id_medicamento, p_qt_atual - v_qt_estoque);
 
-  return v_acao;
+  return v_id_acao;
 end;
 $$;
 
 ------------------------------------------------------------------------------------------------------------------------
--- Visões calculadas (respeitam as regras de acesso de quem consulta)
+-- Views calculadas (respeitam as regras de acesso de quem consulta)
 ------------------------------------------------------------------------------------------------------------------------
 
 -- Estoque atual, consumo médio por dia e previsão de quando acaba.
-create view public.estoque_medicamento with (security_invoker = true) as
+create view public.vw_estoques_medicamentos with (security_invoker = true) as
 select
-  m.id as medicamento_id,
-  m.pessoa_cuidada_id,
-  m.nome,
-  e.estoque,
-  c.consumo_diario,
-  case when c.consumo_diario > 0
-       then (now() at time zone 'America/Sao_Paulo')::date + floor(greatest(e.estoque, 0) / c.consumo_diario)::integer
-  end as acaba_em
-from public.medicamento m
+  m.id as id_medicamento,
+  m.id_pessoa_cuidada,
+  m.ds_medicamento,
+  e.qt_estoque,
+  c.qt_consumo_diario,
+  case when c.qt_consumo_diario > 0
+       then (now() at time zone 'America/Sao_Paulo')::date
+            + floor(greatest(e.qt_estoque, 0) / c.qt_consumo_diario)::integer
+  end as dt_previsao_fim
+from public.tbl_medicamentos m
 cross join lateral (
-  select coalesce(sum(me.quantidade), 0) as estoque
-  from public.movimento_estoque me where me.medicamento_id = m.id
+  select coalesce(sum(me.qt_movimento), 0) as qt_estoque
+  from public.tbl_movimentos_estoque me where me.id_medicamento = m.id
 ) e
 cross join lateral (
-  select coalesce(sum(d.quantidade * cardinality(d.dias_semana)), 0) / 7.0 as consumo_diario
-  from public.dose d where d.medicamento_id = m.id
+  select coalesce(sum(d.qt_dose * cardinality(d.nr_dia_semana)), 0) / 7.0 as qt_consumo_diario
+  from public.tbl_doses d where d.id_medicamento = m.id
 ) c
-where m.ativo;
+where m.fl_ativo;
 
 -- Último enchimento de cada pessoa e até quando a caixinha está cheia.
-create view public.caixinha with (security_invoker = true) as
-select distinct on (a.pessoa_cuidada_id)
-  a.pessoa_cuidada_id,
-  a.id as acao_id,
-  a.feita_em as enchida_em,
-  a.feita_por as enchida_por,
-  a.dias,
-  (a.detalhes ->> 'inicio')::date + a.dias - 1 as cheia_ate
-from public.acao a
-where a.tipo = 'enchimento'
-order by a.pessoa_cuidada_id, a.feita_em desc;
+create view public.vw_caixinhas with (security_invoker = true) as
+select distinct on (a.id_pessoa_cuidada)
+  a.id_pessoa_cuidada,
+  a.id as id_acao,
+  a.dt_criado_em as dt_enchimento,
+  a.id_criado_por as id_enchido_por,
+  a.nr_dias,
+  (a.js_detalhe ->> 'dt_inicio')::date + a.nr_dias - 1 as dt_cheia_ate
+from public.tbl_acoes a
+where a.tp_acao = 'enchimento'
+order by a.id_pessoa_cuidada, a.dt_criado_em desc;
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Regras de acesso (RLS)
 ------------------------------------------------------------------------------------------------------------------------
 
-alter table public.usuario             enable row level security;
-alter table public.pessoa_cuidada      enable row level security;
-alter table public.cuidador            enable row level security;
-alter table public.convite             enable row level security;
-alter table public.medicamento         enable row level security;
-alter table public.dose                enable row level security;
-alter table public.acao                enable row level security;
-alter table public.movimento_estoque   enable row level security;
-alter table public.receita             enable row level security;
-alter table public.receita_medicamento enable row level security;
-alter table public.compromisso         enable row level security;
+alter table public.tbl_usuarios              enable row level security;
+alter table public.tbl_pessoas_cuidadas      enable row level security;
+alter table public.tbl_cuidadores            enable row level security;
+alter table public.tbl_convites              enable row level security;
+alter table public.tbl_medicamentos          enable row level security;
+alter table public.tbl_doses                 enable row level security;
+alter table public.tbl_acoes                 enable row level security;
+alter table public.tbl_movimentos_estoque    enable row level security;
+alter table public.tbl_receitas              enable row level security;
+alter table public.crz_receitas_medicamentos enable row level security;
+alter table public.tbl_compromissos          enable row level security;
 
--- usuario: vê a si mesmo e quem cuida junto; altera só o próprio nome.
-create policy "usuario: ver" on public.usuario for select to authenticated
-  using (id = auth.uid() or public.cuida_junto_com(id));
-create policy "usuario: alterar o proprio" on public.usuario for update to authenticated
+-- tbl_usuarios: vê a si mesmo e quem cuida junto; altera só o próprio nome.
+create policy "tbl_usuarios: ver" on public.tbl_usuarios for select to authenticated
+  using (id = auth.uid() or public.fn_cuida_junto_com(id));
+create policy "tbl_usuarios: alterar o proprio" on public.tbl_usuarios for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
 
--- pessoa_cuidada: cadastro só por criar_pessoa_cuidada(); só o admin apaga.
-create policy "pessoa_cuidada: ver" on public.pessoa_cuidada for select to authenticated
-  using (public.eh_cuidador(id));
-create policy "pessoa_cuidada: alterar" on public.pessoa_cuidada for update to authenticated
-  using (public.eh_cuidador(id)) with check (public.eh_cuidador(id));
-create policy "pessoa_cuidada: apagar" on public.pessoa_cuidada for delete to authenticated
-  using (public.eh_admin(id));
+-- tbl_pessoas_cuidadas: cadastro só por fn_criar_pessoa_cuidada(); só o admin apaga.
+create policy "tbl_pessoas_cuidadas: ver" on public.tbl_pessoas_cuidadas for select to authenticated
+  using (public.fn_eh_cuidador(id));
+create policy "tbl_pessoas_cuidadas: alterar" on public.tbl_pessoas_cuidadas for update to authenticated
+  using (public.fn_eh_cuidador(id)) with check (public.fn_eh_cuidador(id));
+create policy "tbl_pessoas_cuidadas: apagar" on public.tbl_pessoas_cuidadas for delete to authenticated
+  using (public.fn_eh_admin(id));
 
--- cuidador: entrada só por criar_pessoa_cuidada() e aceitar_convite(); o admin muda papel e remove; cada um pode sair.
-create policy "cuidador: ver" on public.cuidador for select to authenticated
-  using (public.eh_cuidador(pessoa_cuidada_id));
-create policy "cuidador: mudar papel" on public.cuidador for update to authenticated
-  using (public.eh_admin(pessoa_cuidada_id)) with check (public.eh_admin(pessoa_cuidada_id));
-create policy "cuidador: remover ou sair" on public.cuidador for delete to authenticated
-  using (public.eh_admin(pessoa_cuidada_id) or usuario_id = auth.uid());
+-- tbl_cuidadores: entrada só por fn_criar_pessoa_cuidada() e fn_aceitar_convite(); o admin muda papel e remove;
+-- cada um pode sair.
+create policy "tbl_cuidadores: ver" on public.tbl_cuidadores for select to authenticated
+  using (public.fn_eh_cuidador(id_pessoa_cuidada));
+create policy "tbl_cuidadores: mudar papel" on public.tbl_cuidadores for update to authenticated
+  using (public.fn_eh_admin(id_pessoa_cuidada)) with check (public.fn_eh_admin(id_pessoa_cuidada));
+create policy "tbl_cuidadores: remover ou sair" on public.tbl_cuidadores for delete to authenticated
+  using (public.fn_eh_admin(id_pessoa_cuidada) or id_usuario = auth.uid());
 
--- convite: qualquer cuidador cria, vê e cancela convites da pessoa.
-create policy "convite: ver" on public.convite for select to authenticated
-  using (public.eh_cuidador(pessoa_cuidada_id));
-create policy "convite: criar" on public.convite for insert to authenticated
-  with check (public.eh_cuidador(pessoa_cuidada_id) and criado_por = auth.uid());
-create policy "convite: cancelar" on public.convite for delete to authenticated
-  using (public.eh_cuidador(pessoa_cuidada_id));
+-- tbl_convites: qualquer cuidador cria, vê e cancela convites da pessoa.
+create policy "tbl_convites: ver" on public.tbl_convites for select to authenticated
+  using (public.fn_eh_cuidador(id_pessoa_cuidada));
+create policy "tbl_convites: criar" on public.tbl_convites for insert to authenticated
+  with check (public.fn_eh_cuidador(id_pessoa_cuidada));
+create policy "tbl_convites: cancelar" on public.tbl_convites for delete to authenticated
+  using (public.fn_eh_cuidador(id_pessoa_cuidada));
 
--- medicamento: cuidadores cadastram e alteram; só o admin apaga (o normal é suspender).
-create policy "medicamento: ver" on public.medicamento for select to authenticated
-  using (public.eh_cuidador(pessoa_cuidada_id));
-create policy "medicamento: cadastrar" on public.medicamento for insert to authenticated
-  with check (public.eh_cuidador(pessoa_cuidada_id));
-create policy "medicamento: alterar" on public.medicamento for update to authenticated
-  using (public.eh_cuidador(pessoa_cuidada_id)) with check (public.eh_cuidador(pessoa_cuidada_id));
-create policy "medicamento: apagar" on public.medicamento for delete to authenticated
-  using (public.eh_admin(pessoa_cuidada_id));
+-- tbl_medicamentos: cuidadores cadastram e alteram; só o admin apaga (o normal é suspender).
+create policy "tbl_medicamentos: ver" on public.tbl_medicamentos for select to authenticated
+  using (public.fn_eh_cuidador(id_pessoa_cuidada));
+create policy "tbl_medicamentos: cadastrar" on public.tbl_medicamentos for insert to authenticated
+  with check (public.fn_eh_cuidador(id_pessoa_cuidada));
+create policy "tbl_medicamentos: alterar" on public.tbl_medicamentos for update to authenticated
+  using (public.fn_eh_cuidador(id_pessoa_cuidada)) with check (public.fn_eh_cuidador(id_pessoa_cuidada));
+create policy "tbl_medicamentos: apagar" on public.tbl_medicamentos for delete to authenticated
+  using (public.fn_eh_admin(id_pessoa_cuidada));
 
--- dose: segue o medicamento.
-create policy "dose: tudo" on public.dose for all to authenticated
-  using (exists (select 1 from public.medicamento m
-                 where m.id = dose.medicamento_id and public.eh_cuidador(m.pessoa_cuidada_id)))
-  with check (exists (select 1 from public.medicamento m
-                      where m.id = dose.medicamento_id and public.eh_cuidador(m.pessoa_cuidada_id)));
+-- tbl_doses: segue o medicamento.
+create policy "tbl_doses: tudo" on public.tbl_doses for all to authenticated
+  using (exists (select 1 from public.tbl_medicamentos m
+                 where m.id = tbl_doses.id_medicamento and public.fn_eh_cuidador(m.id_pessoa_cuidada)))
+  with check (exists (select 1 from public.tbl_medicamentos m
+                      where m.id = tbl_doses.id_medicamento and public.fn_eh_cuidador(m.id_pessoa_cuidada)));
 
--- acao: cuidadores veem e registram em nome próprio; ninguém altera nem apaga.
-create policy "acao: ver" on public.acao for select to authenticated
-  using (public.eh_cuidador(pessoa_cuidada_id));
-create policy "acao: registrar" on public.acao for insert to authenticated
-  with check (public.eh_cuidador(pessoa_cuidada_id) and feita_por = auth.uid());
+-- tbl_acoes: cuidadores veem e registram; ninguém altera nem apaga.
+create policy "tbl_acoes: ver" on public.tbl_acoes for select to authenticated
+  using (public.fn_eh_cuidador(id_pessoa_cuidada));
+create policy "tbl_acoes: registrar" on public.tbl_acoes for insert to authenticated
+  with check (public.fn_eh_cuidador(id_pessoa_cuidada));
 
--- movimento_estoque: segue a ação; medicamento e ação da mesma pessoa.
-create policy "movimento_estoque: ver" on public.movimento_estoque for select to authenticated
-  using (exists (select 1 from public.acao a where a.id = movimento_estoque.acao_id and public.eh_cuidador(a.pessoa_cuidada_id)));
-create policy "movimento_estoque: registrar" on public.movimento_estoque for insert to authenticated
-  with check (exists (select 1 from public.acao a
-                      join public.medicamento m on m.pessoa_cuidada_id = a.pessoa_cuidada_id
-                      where a.id = movimento_estoque.acao_id and m.id = movimento_estoque.medicamento_id and public.eh_cuidador(a.pessoa_cuidada_id)));
+-- tbl_movimentos_estoque: segue a ação; medicamento e ação da mesma pessoa.
+create policy "tbl_movimentos_estoque: ver" on public.tbl_movimentos_estoque for select to authenticated
+  using (exists (select 1 from public.tbl_acoes a
+                 where a.id = tbl_movimentos_estoque.id_acao and public.fn_eh_cuidador(a.id_pessoa_cuidada)));
+create policy "tbl_movimentos_estoque: registrar" on public.tbl_movimentos_estoque for insert to authenticated
+  with check (exists (select 1 from public.tbl_acoes a
+                      join public.tbl_medicamentos m on m.id_pessoa_cuidada = a.id_pessoa_cuidada
+                      where a.id = tbl_movimentos_estoque.id_acao
+                        and m.id = tbl_movimentos_estoque.id_medicamento
+                        and public.fn_eh_cuidador(a.id_pessoa_cuidada)));
 
--- receita
-create policy "receita: tudo" on public.receita for all to authenticated
-  using (public.eh_cuidador(pessoa_cuidada_id)) with check (public.eh_cuidador(pessoa_cuidada_id));
+-- tbl_receitas
+create policy "tbl_receitas: tudo" on public.tbl_receitas for all to authenticated
+  using (public.fn_eh_cuidador(id_pessoa_cuidada)) with check (public.fn_eh_cuidador(id_pessoa_cuidada));
 
-create policy "receita_medicamento: tudo" on public.receita_medicamento for all to authenticated
-  using (exists (select 1 from public.receita r where r.id = receita_medicamento.receita_id and public.eh_cuidador(r.pessoa_cuidada_id)))
-  with check (exists (select 1 from public.receita r
-                      join public.medicamento m on m.pessoa_cuidada_id = r.pessoa_cuidada_id
-                      where r.id = receita_medicamento.receita_id and m.id = receita_medicamento.medicamento_id and public.eh_cuidador(r.pessoa_cuidada_id)));
+create policy "crz_receitas_medicamentos: tudo" on public.crz_receitas_medicamentos for all to authenticated
+  using (exists (select 1 from public.tbl_receitas r
+                 where r.id = crz_receitas_medicamentos.id_receita and public.fn_eh_cuidador(r.id_pessoa_cuidada)))
+  with check (exists (select 1 from public.tbl_receitas r
+                      join public.tbl_medicamentos m on m.id_pessoa_cuidada = r.id_pessoa_cuidada
+                      where r.id = crz_receitas_medicamentos.id_receita
+                        and m.id = crz_receitas_medicamentos.id_medicamento
+                        and public.fn_eh_cuidador(r.id_pessoa_cuidada)));
 
--- compromisso
-create policy "compromisso: tudo" on public.compromisso for all to authenticated
-  using (public.eh_cuidador(pessoa_cuidada_id)) with check (public.eh_cuidador(pessoa_cuidada_id));
+-- tbl_compromissos
+create policy "tbl_compromissos: tudo" on public.tbl_compromissos for all to authenticated
+  using (public.fn_eh_cuidador(id_pessoa_cuidada)) with check (public.fn_eh_cuidador(id_pessoa_cuidada));
 
 ------------------------------------------------------------------------------------------------------------------------
 -- Quem pode chamar as funções: só usuários logados
 ------------------------------------------------------------------------------------------------------------------------
 
 revoke execute on function
-  public.eh_cuidador(uuid),
-  public.eh_admin(uuid),
-  public.cuida_junto_com(uuid),
-  public.criar_pessoa_cuidada(text, text),
-  public.aceitar_convite(text),
-  public.salvar_doses(uuid, jsonb),
-  public.registrar_enchimento(uuid, integer, date),
-  public.registrar_compra(uuid, numeric, numeric, uuid, boolean),
-  public.ajustar_estoque(uuid, numeric)
+  public.fn_eh_cuidador(uuid),
+  public.fn_eh_admin(uuid),
+  public.fn_cuida_junto_com(uuid),
+  public.fn_criar_pessoa_cuidada(text, text),
+  public.fn_aceitar_convite(text),
+  public.fn_salvar_doses(uuid, jsonb),
+  public.fn_registrar_enchimento(uuid, integer, date),
+  public.fn_registrar_compra(uuid, numeric, numeric, uuid, boolean),
+  public.fn_ajustar_estoque(uuid, numeric)
 from public, anon;
 
 grant execute on function
-  public.eh_cuidador(uuid),
-  public.eh_admin(uuid),
-  public.cuida_junto_com(uuid),
-  public.criar_pessoa_cuidada(text, text),
-  public.aceitar_convite(text),
-  public.salvar_doses(uuid, jsonb),
-  public.registrar_enchimento(uuid, integer, date),
-  public.registrar_compra(uuid, numeric, numeric, uuid, boolean),
-  public.ajustar_estoque(uuid, numeric)
+  public.fn_eh_cuidador(uuid),
+  public.fn_eh_admin(uuid),
+  public.fn_cuida_junto_com(uuid),
+  public.fn_criar_pessoa_cuidada(text, text),
+  public.fn_aceitar_convite(text),
+  public.fn_salvar_doses(uuid, jsonb),
+  public.fn_registrar_enchimento(uuid, integer, date),
+  public.fn_registrar_compra(uuid, numeric, numeric, uuid, boolean),
+  public.fn_ajustar_estoque(uuid, numeric)
 to authenticated;
 
 revoke execute on function
-  public.cria_usuario(),
-  public.atualiza_email_usuario(),
-  public.valida_dose(),
-  public.registra_acao_medicamento(),
-  public.registra_acao_receita(),
-  public.registra_acao_compromisso()
+  public.fn_validar_dose(),
+  public.fn_registrar_acao_medicamento(),
+  public.fn_registrar_acao_receita(),
+  public.fn_registrar_acao_compromisso()
 from public, anon, authenticated;

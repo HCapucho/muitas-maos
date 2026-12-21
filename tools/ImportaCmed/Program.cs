@@ -1,4 +1,4 @@
-// Importa a tabela de preços de medicamentos da CMED/ANVISA (dados abertos) para public.medicamento_cmed.
+// Importa a tabela de preços de medicamentos da CMED/ANVISA (dados abertos) para public.tbl_medicamentos_cmed.
 //
 // Uso:
 //   dotnet run --project tools/ImportaCmed                  baixa o CSV da ANVISA
@@ -124,12 +124,12 @@ await using var con = new NpgsqlConnection(ConverterConexao(conexao));
 await con.OpenAsync();
 await using var tx = await con.BeginTransactionAsync();
 
-await Executar("create temp table cmed_import (like public.medicamento_cmed including defaults) on commit drop");
+await Executar("create temp table cmed_import (like public.tbl_medicamentos_cmed including defaults) on commit drop");
 
 await using (var copia = await con.BeginBinaryImportAsync(
     """
-    copy cmed_import (codigo_ggrem, eans, produto, substancia, apresentacao, laboratorio,
-                      registro, classe_terapeutica, tipo_produto, tarja, restricao_hospitalar)
+    copy cmed_import (cd_ggrem, cd_ean, ds_produto, ds_substancia, ds_apresentacao, nm_laboratorio,
+                      cd_registro, ds_classe_terapeutica, ds_tipo_produto, ds_tarja, fl_restricao_hospitalar)
     from stdin (format binary)
     """))
 {
@@ -151,38 +151,44 @@ await using (var copia = await con.BeginBinaryImportAsync(
     await copia.CompleteAsync();
 }
 
+// Só regrava o que mudou, para dt_atualizado_em mostrar quando o medicamento mudou de fato na ANVISA.
 var gravados = await Executar(
     """
-    insert into public.medicamento_cmed
-      (codigo_ggrem, eans, produto, substancia, apresentacao, laboratorio,
-       registro, classe_terapeutica, tipo_produto, tarja, restricao_hospitalar, atualizado_em)
-    select codigo_ggrem, eans, produto, substancia, apresentacao, laboratorio,
-           registro, classe_terapeutica, tipo_produto, tarja, restricao_hospitalar, now()
+    insert into public.tbl_medicamentos_cmed as t
+      (cd_ggrem, cd_ean, ds_produto, ds_substancia, ds_apresentacao, nm_laboratorio,
+       cd_registro, ds_classe_terapeutica, ds_tipo_produto, ds_tarja, fl_restricao_hospitalar)
+    select cd_ggrem, cd_ean, ds_produto, ds_substancia, ds_apresentacao, nm_laboratorio,
+           cd_registro, ds_classe_terapeutica, ds_tipo_produto, ds_tarja, fl_restricao_hospitalar
     from cmed_import
-    on conflict (codigo_ggrem) do update set
-      eans = excluded.eans,
-      produto = excluded.produto,
-      substancia = excluded.substancia,
-      apresentacao = excluded.apresentacao,
-      laboratorio = excluded.laboratorio,
-      registro = excluded.registro,
-      classe_terapeutica = excluded.classe_terapeutica,
-      tipo_produto = excluded.tipo_produto,
-      tarja = excluded.tarja,
-      restricao_hospitalar = excluded.restricao_hospitalar,
-      atualizado_em = excluded.atualizado_em
+    on conflict (cd_ggrem) do update set
+      cd_ean = excluded.cd_ean,
+      ds_produto = excluded.ds_produto,
+      ds_substancia = excluded.ds_substancia,
+      ds_apresentacao = excluded.ds_apresentacao,
+      nm_laboratorio = excluded.nm_laboratorio,
+      cd_registro = excluded.cd_registro,
+      ds_classe_terapeutica = excluded.ds_classe_terapeutica,
+      ds_tipo_produto = excluded.ds_tipo_produto,
+      ds_tarja = excluded.ds_tarja,
+      fl_restricao_hospitalar = excluded.fl_restricao_hospitalar
+    where (t.cd_ean, t.ds_produto, t.ds_substancia, t.ds_apresentacao, t.nm_laboratorio, t.cd_registro,
+           t.ds_classe_terapeutica, t.ds_tipo_produto, t.ds_tarja, t.fl_restricao_hospitalar)
+          is distinct from
+          (excluded.cd_ean, excluded.ds_produto, excluded.ds_substancia, excluded.ds_apresentacao,
+           excluded.nm_laboratorio, excluded.cd_registro, excluded.ds_classe_terapeutica,
+           excluded.ds_tipo_produto, excluded.ds_tarja, excluded.fl_restricao_hospitalar)
     """);
 
 // Remédio que saiu da tabela da ANVISA sai daqui também.
 var removidos = await Executar(
     """
-    delete from public.medicamento_cmed m
-    where not exists (select 1 from cmed_import i where i.codigo_ggrem = m.codigo_ggrem)
+    delete from public.tbl_medicamentos_cmed m
+    where not exists (select 1 from cmed_import i where i.cd_ggrem = m.cd_ggrem)
     """);
 
 await tx.CommitAsync();
 
-Console.WriteLine($"Medicamentos gravados: {gravados}. Removidos: {removidos}.");
+Console.WriteLine($"Medicamentos novos ou alterados: {gravados}. Removidos: {removidos}.");
 return 0;
 
 async Task<int> Executar(string sql)
