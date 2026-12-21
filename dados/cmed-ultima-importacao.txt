@@ -1,2 +1,2 @@
-Última importação: 2026-12-21 14:09 UTC
-Medicamentos gravados: 26635. Removidos: 0.
+Última importação: 2026-12-21 16:55 UTC
+Medicamentos novos ou alterados: 26635. Removidos: 0.
