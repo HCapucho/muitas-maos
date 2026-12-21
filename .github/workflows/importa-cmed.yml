@@ -1,0 +1,45 @@
+name: Importa tabela CMED (ANVISA)
+
+on:
+  schedule:
+    - cron: "17 9 10 * *" # dia 10 de cada mês, 09:17 UTC (06:17 em Brasília)
+  workflow_dispatch: # permite rodar na mão pela aba Actions
+
+permissions:
+  contents: write # para gravar o registro da importação no repositório
+
+concurrency:
+  group: importa-cmed
+
+jobs:
+  importa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Importa a tabela da ANVISA no Supabase
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: dotnet run --project tools/ImportaCmed -c Release | tee importacao.log
+
+      # Em repositório público, o GitHub desliga agendamentos após 60 dias sem atividade.
+      # Este commit mensal conta como atividade e mantém a importação rodando.
+      - name: Registra a importação no repositório
+        shell: bash
+        run: |
+          mkdir -p dados
+          {
+            echo "Última importação: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            tail -n 1 importacao.log
+          } > dados/cmed-ultima-importacao.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados/cmed-ultima-importacao.txt
+          git commit -m "chore: registra importação da tabela CMED"
+          git push
