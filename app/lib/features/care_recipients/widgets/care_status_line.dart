@@ -64,7 +64,7 @@ CareStatus careStatusOf(CareStatusData data, DateTime now) {
   if (next.isNotEmpty && Format.daysBetween(today, next.first.dateTime) <= 2) {
     final appointment = next.first;
     final when =
-        '${Format.relativeDay(appointment.dateTime).toLowerCase()}, às '
+        '${Format.relativeDay(appointment.dateTime, from: today).toLowerCase()}, às '
         '${Format.time(appointment.dateTime)}';
     return (
       text: '${appointment.type.label} $when',
@@ -79,7 +79,7 @@ CareStatus careStatusOf(CareStatusData data, DateTime now) {
     return (
       text:
           'Caixinha cheia até '
-          '${Format.relativeDay(fill.fullUntil).toLowerCase()}',
+          '${Format.relativeDay(fill.fullUntil, from: today).toLowerCase()}',
       color: AppColors.teal,
       icon: box,
     );

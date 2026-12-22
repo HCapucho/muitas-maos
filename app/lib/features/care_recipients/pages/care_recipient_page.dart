@@ -18,8 +18,10 @@ import '../../invites/widgets/invite_sheet.dart';
 import '../../medications/cubit/medications_cubit.dart';
 import '../../prescriptions/cubit/prescriptions_cubit.dart';
 import '../cubit/care_recipient_cubit.dart';
-import 'care_recipient_summary.dart';
 import '../data/care_recipient.dart';
+import '../widgets/caregiver_menu.dart';
+import 'care_recipient_scope.dart';
+import 'care_recipient_summary.dart';
 
 /// The person's main page: what needs attention now, shortcuts to each
 /// part, and who takes care.
@@ -35,6 +37,17 @@ class CareRecipientPage extends StatelessWidget {
         return HeaderPage(
           leading: HeaderBackButton(onPressed: () => context.go('/')),
           title: careRecipient?.name,
+          trailing: loaded
+              ? IconButton(
+                  tooltip: 'Editar',
+                  onPressed: () => context.go('${context.personPath}/editar'),
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.white.withValues(alpha: 0.12),
+                    foregroundColor: AppColors.cream,
+                  ),
+                  icon: const Icon(Icons.edit_rounded),
+                )
+              : null,
           heroHeight: 100,
           hero: loaded
               ? _Hero(careRecipient: careRecipient!)
@@ -155,7 +168,11 @@ class _Details extends StatelessWidget {
       const CareAttention(),
       const CareShortcuts(),
       if (caregivers.length <= 1) _InviteCard(onInvite: invite),
-      _Caregivers(caregivers: caregivers, onInvite: invite),
+      _Caregivers(
+        careRecipient: careRecipient,
+        caregivers: caregivers,
+        onInvite: invite,
+      ),
     ];
 
     return SliverContent(
@@ -221,8 +238,13 @@ class _Notes extends StatelessWidget {
 }
 
 class _Caregivers extends StatelessWidget {
-  const _Caregivers({required this.caregivers, required this.onInvite});
+  const _Caregivers({
+    required this.careRecipient,
+    required this.caregivers,
+    required this.onInvite,
+  });
 
+  final CareRecipient careRecipient;
   final List<Caregiver> caregivers;
   final VoidCallback onInvite;
 
@@ -276,6 +298,14 @@ class _Caregivers extends StatelessWidget {
                       ),
                       if (caregiver.userId == myId)
                         const Tag('você', color: AppColors.orange),
+                      // Alone there is no one to manage and no one to leave to.
+                      if (caregivers.length > 1 &&
+                          (careRecipient.isAdmin || caregiver.userId == myId))
+                        CaregiverMenu(
+                          careRecipient: careRecipient,
+                          caregiver: caregiver,
+                          isMe: caregiver.userId == myId,
+                        ),
                     ],
                   ),
                 ),

@@ -37,7 +37,10 @@ void main() {
     expect(Format.titleCase('LOSARTANA POTÁSSICA'), 'Losartana Potássica');
     expect(Format.titleCase('PURAN T4'), 'Puran T4');
     expect(Format.titleCase('EMS S/A'), 'EMS S/A');
-    expect(Format.titleCase('CLORIDRATO DE METFORMINA'), 'Cloridrato de Metformina');
+    expect(
+      Format.titleCase('CLORIDRATO DE METFORMINA'),
+      'Cloridrato de Metformina',
+    );
   });
 
   test('plain text ignores accents and case', () {

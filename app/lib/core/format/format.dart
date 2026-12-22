@@ -48,8 +48,9 @@ abstract final class Format {
   static String time(DateTime date) => DateFormat('HH:mm').format(date);
 
   /// "Hoje", "Amanhã", "Ontem" or "Sex, 26/12".
-  static String relativeDay(DateTime date) {
-    final diff = daysBetween(today(), date);
+  /// [from] is the current day; defaults to the clock.
+  static String relativeDay(DateTime date, {DateTime? from}) {
+    final diff = daysBetween(from ?? today(), date);
     return switch (diff) {
       0 => 'Hoje',
       1 => 'Amanhã',

@@ -15,6 +15,7 @@ import '../features/care_recipients/pages/care_recipient_page.dart';
 import '../features/care_recipients/pages/care_recipient_scope.dart';
 import '../features/care_recipients/pages/care_recipients_page.dart';
 import '../features/care_recipients/pages/create_care_recipient_page.dart';
+import '../features/care_recipients/pages/edit_care_recipient_page.dart';
 import '../features/history/pages/history_page.dart';
 import '../features/invites/pages/accept_invite_page.dart';
 import '../features/medications/pages/medication_form_page.dart';
@@ -101,6 +102,11 @@ GoRouter createRouter(AuthCubit authCubit) => GoRouter(
           pageBuilder: (_, state) =>
               fadeRisePage(state, const CareRecipientPage()),
           routes: [
+            GoRoute(
+              path: 'editar',
+              pageBuilder: (_, state) =>
+                  fadeRisePage(state, const EditCareRecipientPage()),
+            ),
             GoRoute(
               path: 'medicamentos',
               pageBuilder: (_, state) =>

@@ -74,14 +74,14 @@ class DemoCareRecipientsRepository implements CareRecipientsRepository {
     ),
   ];
 
-  static const _caregivers = {
-    'demo-maria': [
+  final _caregivers = <String, List<Caregiver>>{
+    'demo-maria': const [
       Caregiver(userId: 'demo-hugo', name: 'Hugo', isAdmin: true),
       Caregiver(userId: 'demo-ana', name: 'Ana', isAdmin: false),
       Caregiver(userId: 'demo-bia', name: 'Bia', isAdmin: false),
       Caregiver(userId: 'demo-pedro', name: 'Pedro', isAdmin: false),
     ],
-    'demo-joao': [
+    'demo-joao': const [
       Caregiver(userId: 'demo-ana', name: 'Ana', isAdmin: true),
       Caregiver(userId: 'demo-hugo', name: 'Hugo', isAdmin: false),
     ],
@@ -117,6 +117,82 @@ class DemoCareRecipientsRepository implements CareRecipientsRepository {
       ),
     );
     return id;
+  }
+
+  void _replace(String id, {String? name, String? notes, bool keep = true}) {
+    final index = _items.indexWhere((item) => item.id == id);
+    final old = _items[index];
+    final caregivers = _caregivers[id];
+    _items[index] = CareRecipient(
+      id: id,
+      name: name ?? old.name,
+      notes: keep ? old.notes : notes,
+      isAdmin:
+          caregivers?.any((c) => c.userId == _me.id && c.isAdmin) ??
+          old.isAdmin,
+      caregiverCount: caregivers?.length ?? old.caregiverCount,
+    );
+  }
+
+  void _requireAdmin(List<Caregiver> caregivers) {
+    if (!caregivers.any((caregiver) => caregiver.isAdmin)) {
+      throw const AppException(
+        'É preciso ter alguém na administração. Passe a administração para '
+        'outra pessoa antes.',
+      );
+    }
+  }
+
+  @override
+  Future<void> update(String id, {required String name, String? notes}) async {
+    await Future<void>.delayed(_delay);
+    final trimmed = notes?.trim() ?? '';
+    _replace(
+      id,
+      name: name.trim(),
+      notes: trimmed.isEmpty ? null : trimmed,
+      keep: false,
+    );
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    await Future<void>.delayed(_delay);
+    _items.removeWhere((item) => item.id == id);
+  }
+
+  @override
+  Future<void> setAdmin(
+    String careRecipientId,
+    String userId, {
+    required bool isAdmin,
+  }) async {
+    await Future<void>.delayed(_delay);
+    final next = [
+      for (final c in await fetchCaregivers(careRecipientId))
+        c.userId == userId
+            ? Caregiver(userId: c.userId, name: c.name, isAdmin: isAdmin)
+            : c,
+    ];
+    _requireAdmin(next);
+    _caregivers[careRecipientId] = next;
+    _replace(careRecipientId);
+  }
+
+  @override
+  Future<void> removeCaregiver(String careRecipientId, String userId) async {
+    await Future<void>.delayed(_delay);
+    final next = [
+      for (final c in await fetchCaregivers(careRecipientId))
+        if (c.userId != userId) c,
+    ];
+    _requireAdmin(next);
+    _caregivers[careRecipientId] = next;
+    if (userId == _me.id) {
+      _items.removeWhere((item) => item.id == careRecipientId);
+    } else {
+      _replace(careRecipientId);
+    }
   }
 }
 

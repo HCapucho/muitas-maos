@@ -36,6 +36,22 @@ class SupabasePhotoStorage {
   Future<void> delete(String path) =>
       guardSupabase(() => _files.remove([path]));
 
+  /// Deletes every photo of a person.
+  Future<void> deleteAll(String careRecipientId) => guardSupabase(() async {
+    const pageSize = 100;
+    while (true) {
+      final files = await _files.list(
+        path: careRecipientId,
+        searchOptions: const SearchOptions(limit: pageSize),
+      );
+      if (files.isEmpty) return;
+      final removed = await _files.remove([
+        for (final file in files) '$careRecipientId/${file.name}',
+      ]);
+      if (removed.isEmpty || files.length < pageSize) return;
+    }
+  });
+
   static String _randomName() {
     final random = Random.secure();
     return [

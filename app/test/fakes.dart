@@ -73,4 +73,20 @@ class FakeCareRecipientsRepository implements CareRecipientsRepository {
   @override
   Future<String> create({required String name, String? notes}) async =>
       'new-id';
+
+  @override
+  Future<void> update(String id, {required String name, String? notes}) async {}
+
+  @override
+  Future<void> delete(String id) async {}
+
+  @override
+  Future<void> setAdmin(
+    String careRecipientId,
+    String userId, {
+    required bool isAdmin,
+  }) async {}
+
+  @override
+  Future<void> removeCaregiver(String careRecipientId, String userId) async {}
 }

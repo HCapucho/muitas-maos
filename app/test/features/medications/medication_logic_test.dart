@@ -51,7 +51,9 @@ void main() {
 
     test('fill takes the doses of every day, skipping suspended ones', () {
       final needed = neededForFill(all, monday, 7);
-      final byId = {for (final item in needed) item.medication.id: item.quantity};
+      final byId = {
+        for (final item in needed) item.medication.id: item.quantity,
+      };
       expect(byId, {'los': 14, 'vitd': 1});
     });
   });

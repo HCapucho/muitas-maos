@@ -17,7 +17,8 @@ O Muitas Mãos junta essas informações num lugar só, onde todos os cuidadores
 ## O que o app faz
 
 - **Vários cuidadores** para a mesma pessoa, sem rodízio: qualquer um enche a caixinha ou compra o medicamento.
-  Quem cuida chama os outros por um link de convite.
+  Quem cuida chama os outros por um link de convite. Quem administra pode passar a administração, remover alguém ou
+  apagar a pessoa; qualquer um pode parar de cuidar.
 - **Medicamentos** com dose por período do dia (jejum, manhã, almoço, tarde, noite, ao deitar), em dias escolhidos da
   semana, inclusive meio comprimido. Sem horário fixo, fica como "só quando precisa". A foto da caixa ajuda a achar a
   caixa certa na hora de encher a caixinha.
