@@ -103,6 +103,35 @@ class _List extends StatelessWidget {
         children: [
           SectionTitle('Em uso', count: active.length),
           const SizedBox(height: 14),
+          // Several at once; one by one is on each medication's page.
+          if (active.isNotEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.orange,
+                    ),
+                    onPressed: () => context.go(
+                      '${context.personPath}/medicamentos/comprei',
+                    ),
+                    icon: const Icon(Icons.shopping_bag_rounded),
+                    label: const Text('Comprei'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        context.go('${context.personPath}/medicamentos/contei'),
+                    icon: const Icon(Icons.inventory_2_rounded),
+                    label: const Text('Contei'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
           if (active.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

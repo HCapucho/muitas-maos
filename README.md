@@ -27,7 +27,7 @@ O Muitas Mãos junta essas informações num lugar só, onde todos os cuidadores
 - **Caixinha da semana**: o que vai em cada espaço, dia a dia, e o botão **"Enchi a caixinha"**, que tira do estoque
   de casa o que foi para a caixinha.
 - **"Comprei"** em caixas, com o valor e quem pagou (um cuidador ou a própria pessoa), e **"Contei"**, para acertar o
-  estoque com o que tem em casa.
+  estoque com o que tem em casa. Os dois valem para um medicamento ou para vários de uma vez.
 - **Previsão de quando o medicamento acaba**, contando o que já está na caixinha.
 - **Receitas** com validade, foto, os medicamentos que cobrem e aviso quando estão perto de vencer. A foto fica
   num armazenamento privado: só quem cuida da pessoa consegue ver.

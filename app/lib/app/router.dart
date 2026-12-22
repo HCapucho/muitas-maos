@@ -24,6 +24,7 @@ import '../features/medications/pages/medication_form_page.dart';
 import '../features/medications/pages/medication_page.dart';
 import '../features/medications/pages/medications_page.dart';
 import '../features/medications/pages/pillbox_page.dart';
+import '../features/medications/pages/stock_batch_pages.dart';
 import '../features/prescriptions/pages/prescription_form_page.dart';
 import '../features/prescriptions/pages/prescriptions_page.dart';
 
@@ -134,6 +135,16 @@ GoRouter createRouter(AuthCubit authCubit) => GoRouter(
                   path: 'novo',
                   pageBuilder: (_, state) =>
                       fadeRisePage(state, const MedicationFormPage()),
+                ),
+                GoRoute(
+                  path: 'comprei',
+                  pageBuilder: (_, state) =>
+                      fadeRisePage(state, const BatchPurchasePage()),
+                ),
+                GoRoute(
+                  path: 'contei',
+                  pageBuilder: (_, state) =>
+                      fadeRisePage(state, const BatchCountPage()),
                 ),
                 GoRoute(
                   path: ':medicamentoId',

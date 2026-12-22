@@ -555,6 +555,28 @@ class DemoMedicationsRepository implements MedicationsRepository {
   }
 
   @override
+  Future<void> registerPurchases(
+    List<Purchase> purchases, {
+    String? paidBy,
+    bool paidByCareRecipient = false,
+  }) => Future.wait([
+    for (final purchase in purchases)
+      registerPurchase(
+        purchase.medicationId,
+        quantity: purchase.quantity,
+        price: purchase.price,
+        paidBy: paidBy,
+        paidByCareRecipient: paidByCareRecipient,
+      ),
+  ]);
+
+  @override
+  Future<void> adjustStocks(Map<String, double> quantities) => Future.wait([
+    for (final MapEntry(key: id, value: quantity) in quantities.entries)
+      adjustStock(id, quantity),
+  ]);
+
+  @override
   Future<void> adjustStock(String medicationId, double quantity) async {
     await _data._wait();
     final (personId, old) = _data._find(medicationId);

@@ -1,9 +1,10 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../camera/web_camera_stub.dart'
+    if (dart.library.js_interop) '../camera/web_camera.dart';
 import 'app_sheet.dart';
 import 'skeleton.dart';
 
@@ -147,7 +148,7 @@ class PhotoField extends StatelessWidget {
               style: TextButton.styleFrom(foregroundColor: AppColors.danger),
               onPressed: onRemove,
               icon: const Icon(Icons.delete_outline_rounded),
-              label: const Text('Tirar foto'),
+              label: const Text('Remover foto'),
             ),
           ],
         ),
@@ -197,6 +198,10 @@ typedef PickedPhoto = ({Uint8List bytes, String extension});
 
 /// Opens the camera or the gallery. Null when the person gives up.
 Future<PickedPhoto?> pickPhoto(BuildContext context, ImageSource source) async {
+  if (kIsWeb && source == ImageSource.camera) {
+    final bytes = await takeWebPhoto(context);
+    return bytes == null ? null : (bytes: bytes, extension: 'jpg');
+  }
   try {
     final file = await ImagePicker().pickImage(
       source: source,

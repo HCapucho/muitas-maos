@@ -93,11 +93,11 @@ class _PurchaseSheet extends StatefulWidget {
 }
 
 /// Who paid: a caregiver id, or the person themself.
-const _paidByPerson = '__pessoa__';
+const paidByPerson = '__pessoa__';
 
 class _PurchaseSheetState extends State<_PurchaseSheet> {
   late double _amount = widget.medication.perBox == null ? 30 : 1;
-  late String _payer = widget.circle.myId ?? _paidByPerson;
+  late String _payer = widget.circle.myId ?? paidByPerson;
   final _price = TextEditingController();
 
   @override
@@ -127,8 +127,8 @@ class _PurchaseSheetState extends State<_PurchaseSheet> {
         medication.id,
         quantity: _quantity,
         price: Format.parseNumber(_price.text),
-        paidBy: _payer == _paidByPerson ? null : _payer,
-        paidByCareRecipient: _payer == _paidByPerson,
+        paidBy: _payer == paidByPerson ? null : _payer,
+        paidByCareRecipient: _payer == paidByPerson,
       ),
       children: [
         Row(
@@ -180,7 +180,7 @@ class _PurchaseSheetState extends State<_PurchaseSheet> {
           options: [
             for (final caregiver in circle.caregivers)
               (caregiver.userId, circle.nameOf(caregiver.userId)),
-            (_paidByPerson, circle.personName),
+            (paidByPerson, circle.personName),
           ],
         ),
       ],

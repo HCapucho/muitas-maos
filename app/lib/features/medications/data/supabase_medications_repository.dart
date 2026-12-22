@@ -126,6 +126,42 @@ class SupabaseMedicationsRepository implements MedicationsRepository {
   );
 
   @override
+  Future<void> registerPurchases(
+    List<Purchase> purchases, {
+    String? paidBy,
+    bool paidByCareRecipient = false,
+  }) => guardSupabase(
+    () => _client.rpc<void>(
+      'fn_registrar_compras',
+      params: {
+        'p_compras': [
+          for (final purchase in purchases)
+            {
+              'id_medicamento': purchase.medicationId,
+              'qt_compra': purchase.quantity,
+              'vl_compra': purchase.price,
+            },
+        ],
+        'p_id_pago_por': paidByCareRecipient ? null : paidBy,
+        'p_fl_pago_pela_pessoa': paidByCareRecipient,
+      },
+    ),
+  );
+
+  @override
+  Future<void> adjustStocks(Map<String, double> quantities) => guardSupabase(
+    () => _client.rpc<void>(
+      'fn_ajustar_estoques',
+      params: {
+        'p_contagens': [
+          for (final MapEntry(key: id, value: quantity) in quantities.entries)
+            {'id_medicamento': id, 'qt_atual': quantity},
+        ],
+      },
+    ),
+  );
+
+  @override
   Future<void> adjustStock(String medicationId, double quantity) =>
       guardSupabase(
         () => _client.rpc<void>(
