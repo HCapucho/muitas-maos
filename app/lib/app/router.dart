@@ -5,6 +5,8 @@ import '../core/routing/page_transitions.dart';
 import '../core/routing/stream_listenable.dart';
 import '../core/widgets/empty_state.dart';
 import '../features/auth/cubit/auth_cubit.dart';
+import '../features/auth/data/auth_repository.dart';
+import '../features/auth/pages/email_link_page.dart';
 import '../features/auth/pages/forgot_password_page.dart';
 import '../features/auth/pages/new_password_page.dart';
 import '../features/auth/pages/sign_in_page.dart';
@@ -31,13 +33,15 @@ const _publicPaths = {'/entrar', '/criar-conta', '/esqueci-a-senha'};
 /// Where to send the user for the current login status. Null keeps the page.
 String? authRedirect(AuthStatus status, Uri uri) {
   final isPublic = _publicPaths.contains(uri.path);
+  // E-mail links work logged in or not (e.g. when changing the e-mail).
+  final isEmailLink = uri.path == '/confirmar';
 
   switch (status) {
     case AuthStatus.passwordRecovery:
       return uri.path == '/nova-senha' ? null : '/nova-senha';
 
     case AuthStatus.unauthenticated:
-      if (isPublic) return null;
+      if (isPublic || isEmailLink) return null;
       final from = uri.toString();
       return from == '/'
           ? '/entrar'
@@ -80,6 +84,20 @@ GoRouter createRouter(AuthCubit authCubit) => GoRouter(
       path: '/esqueci-a-senha',
       pageBuilder: (_, state) =>
           fadeRisePage(state, const ForgotPasswordPage()),
+    ),
+    GoRoute(
+      path: '/confirmar',
+      pageBuilder: (_, state) {
+        final query = state.uri.queryParameters;
+        return fadeRisePage(
+          state,
+          EmailLinkPage(
+            type: EmailLinkType.fromCode(query['type']),
+            tokenHash: query['token_hash'],
+            returnTo: query['voltar'],
+          ),
+        );
+      },
     ),
     GoRoute(
       path: '/nova-senha',

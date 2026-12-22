@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>Seu e-mail foi trocado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FBF5E8;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#FBF5E8;">O e-mail da sua conta mudou.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FBF5E8" style="background-color:#FBF5E8;">
+    <tr>
+      <td align="center" style="padding:28px 14px 36px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <tr>
+            <td align="center" bgcolor="#185F62" style="background-color:#185F62;border-radius:24px 24px 0 0;padding:32px 24px 28px;">
+              <a href="{{ .SiteURL }}" target="_blank" style="text-decoration:none;color:#FBF5E8;font-family:Nunito, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;font-weight:800;"><img src="{{ .SiteURL }}/email/logo.png" width="200" height="138" alt="Muitas Mãos" style="display:block;border:0;width:200px;height:138px;"></a>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#FFFFFF" style="background-color:#FFFFFF;border-radius:0 0 24px 24px;padding:34px 28px 26px;">
+              <h1 style="margin:0 0 14px;font-family:Nunito, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:800;color:#22302F;">Seu e&#8209;mail foi trocado</h1>
+              <p style="margin:0 0 16px;font-family:Nunito, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:25px;color:#22302F;">O e-mail da sua conta mudou de <strong>{{ .OldEmail }}</strong> para <strong>{{ .Email }}</strong>.</p>
+              <p style="margin:0 0 16px;font-family:Nunito, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:25px;color:#22302F;">A partir de agora, use o endereço novo para entrar.</p>
+              <p style="margin:0;padding-top:18px;border-top:1px solid #E8DAC2;font-family:Nunito, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#5E6B69;">Não foi você? Peça para alguém que cuida junto remover seu acesso no app até você recuperar a conta.</p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:22px 20px 0;font-family:Nunito, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#5E6B69;">
+              Cuidar fica leve quando é de muitas mãos.<br>
+              <a href="{{ .SiteURL }}" target="_blank" style="color:#185F62;font-weight:700;text-decoration:none;">Abrir o Muitas Mãos</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

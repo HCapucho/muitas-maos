@@ -43,6 +43,56 @@ Future<void> _render(
   info.picture.dispose();
 }
 
+/// Logo dos e-mails (2x): selo creme e nome sobre o verde. E-mail não aceita SVG.
+Future<void> _renderEmailLogo(String path) async {
+  const size = Size(400, 276);
+  const cream = ColorFilter.mode(_cream, BlendMode.srcIn);
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..drawRect(Offset.zero & size, Paint()..color = const Color(0xFF185F62));
+
+  const badge = Rect.fromLTWH(112, 0, 176, 176);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(badge, const Radius.circular(53)),
+    Paint()..color = _cream,
+  );
+  final symbol = await vg.loadPicture(
+    const SvgAssetLoader('assets/brand/logo_symbol.svg'),
+    null,
+  );
+  final scale = badge.width * 0.66 / _content.longestSide;
+  canvas
+    ..save()
+    ..translate(badge.center.dx, badge.center.dy)
+    ..scale(scale)
+    ..translate(-_content.center.dx, -_content.center.dy)
+    ..drawPicture(symbol.picture)
+    ..restore();
+
+  final name = await vg.loadPicture(
+    const SvgAssetLoader('assets/brand/logo_wordmark.svg'),
+    null,
+  );
+  final nameScale = 372 / name.size.width;
+  canvas
+    ..saveLayer(null, Paint()..colorFilter = cream)
+    ..translate((size.width - 372) / 2, 210)
+    ..scale(nameScale)
+    ..drawPicture(name.picture)
+    ..restore();
+
+  final image = await recorder.endRecording().toImage(
+    size.width.toInt(),
+    size.height.toInt(),
+  );
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  File(path)
+    ..parent.createSync(recursive: true)
+    ..writeAsBytesSync(png!.buffer.asUint8List());
+  symbol.picture.dispose();
+  name.picture.dispose();
+}
+
 void main() {
   testWidgets('render brand PNGs', (tester) async {
     await tester.runAsync(() async {
@@ -60,6 +110,7 @@ void main() {
       await _render('$dir/splash.png', size: 768, fill: 1);
       // Tela de abertura do Android 12+: desenho dentro do círculo central.
       await _render('$dir/splash_android12.png', size: 960, fill: 0.6);
+      await _renderEmailLogo('web/email/logo.png');
     });
   });
 }

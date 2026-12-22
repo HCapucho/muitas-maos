@@ -232,7 +232,7 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      "email_sent": 30,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -275,27 +275,48 @@
       // Number of seconds before the email OTP expires (defaults to 1 hour).
       "otp_expiry": 3600,
 
-      // Use a production-ready SMTP server
-      // "smtp": {
-      //   "enabled": true,
-      //   "host": "smtp.sendgrid.net",
-      //   "port": 587,
-      //   "user": "apikey",
-      //   "pass": "env(SENDGRID_API_KEY)",
-      //   "admin_email": "admin@email.com",
-      //   "sender_name": "Admin"
-      // },
+      // Servidor de e-mail (SMTP): Resend, configurado só no painel do Supabase, para a chave não passar por aqui.
+      // Sem ele, o plano grátis recusa os modelos abaixo.
 
-      // Modelos de e-mail em português: o plano grátis só permite personalizar com um servidor de e-mail próprio (SMTP).
-
-      // Uncomment to customize notification email template
-      // "notification": {
-      //   "password_changed": {
-      //     "enabled": true,
-      //     "subject": "Your password has been changed",
-      //     "content_path": "./supabase/templates/password_changed_notification.html"
-      //   }
-      // },
+      // Modelos gerados por app/tool/build_emails.dart: não editar o HTML à mão.
+      "template": {
+        "confirmation": {
+          "subject": "Confirme seu e-mail",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "recovery": {
+          "subject": "Crie uma nova senha",
+          "content_path": "./supabase/templates/recovery.html"
+        },
+        "magic_link": {
+          "subject": "Seu link para entrar no Muitas Mãos",
+          "content_path": "./supabase/templates/magic_link.html"
+        },
+        "invite": {
+          "subject": "Você recebeu um convite para o Muitas Mãos",
+          "content_path": "./supabase/templates/invite.html"
+        },
+        "email_change": {
+          "subject": "Confirme a troca de e-mail",
+          "content_path": "./supabase/templates/email_change.html"
+        },
+        "reauthentication": {
+          "subject": "{{ .Token }} é o seu código do Muitas Mãos",
+          "content_path": "./supabase/templates/reauthentication.html"
+        }
+      },
+      "notification": {
+        "password_changed": {
+          "enabled": true,
+          "subject": "Sua senha foi trocada",
+          "content_path": "./supabase/templates/password_changed.html"
+        },
+        "email_changed": {
+          "enabled": true,
+          "subject": "O e-mail da sua conta foi trocado",
+          "content_path": "./supabase/templates/email_changed.html"
+        }
+      }
     },
 
     "sms": {

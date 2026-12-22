@@ -35,4 +35,18 @@ void main() {
       ),
     );
   });
+
+  test('sign up: tells when the e-mail must be confirmed first', () async {
+    final repository = FakeAuthRepository()..signUpNeedsConfirmation = true;
+    final cubit = AuthFormCubit(repository);
+
+    await cubit.signUp(
+      name: 'Ana',
+      email: 'ana@exemplo.com',
+      password: '12345678',
+    );
+
+    expect(cubit.state.status, SubmitStatus.success);
+    expect(cubit.state.needsEmailConfirmation, isTrue);
+  });
 }

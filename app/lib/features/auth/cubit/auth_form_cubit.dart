@@ -20,9 +20,24 @@ class AuthFormCubit extends Cubit<AuthFormState> {
     required String name,
     required String email,
     required String password,
+    String? from,
   }) => _submit(
-    () => _repository.signUp(name: name, email: email, password: password),
+    () => _repository.signUp(
+      name: name,
+      email: email,
+      password: password,
+      from: from,
+    ),
   );
+
+  Future<void> resendConfirmation(String email, {String? from}) =>
+      _submit(() async {
+        await _repository.resendConfirmation(email, from: from);
+        return true;
+      });
+
+  Future<void> useEmailLink(EmailLinkType type, String tokenHash) =>
+      _submit(() async => !await _repository.useEmailLink(type, tokenHash));
 
   Future<void> sendPasswordReset(String email) =>
       _submit(() => _repository.sendPasswordReset(email));
@@ -30,16 +45,25 @@ class AuthFormCubit extends Cubit<AuthFormState> {
   Future<void> updatePassword(String newPassword) =>
       _submit(() => _repository.updatePassword(newPassword));
 
-  Future<void> _submit(Future<void> Function() action) async {
+  /// [action] returns true when an e-mail link is still needed.
+  Future<void> _submit(Future<Object?> Function() action) async {
     emit(const AuthFormState(status: SubmitStatus.submitting));
     try {
-      await action();
-      emit(const AuthFormState(status: SubmitStatus.success));
+      final needsEmail = await action() == true;
+      if (isClosed) return;
+      emit(
+        AuthFormState(
+          status: SubmitStatus.success,
+          needsEmailConfirmation: needsEmail,
+        ),
+      );
     } on AppException catch (error) {
+      if (isClosed) return;
       emit(
         AuthFormState(
           status: SubmitStatus.failure,
           errorMessage: error.message,
+          needsEmailConfirmation: error is EmailNotConfirmedException,
         ),
       );
     }

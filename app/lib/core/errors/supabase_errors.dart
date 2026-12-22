@@ -10,10 +10,14 @@ AppException mapSupabaseError(Object error) {
   if (error is AppException) return error;
 
   if (error is AuthException) {
+    if (error.code == 'email_not_confirmed') {
+      return const EmailNotConfirmedException();
+    }
     return AppException(switch (error.code) {
       'invalid_credentials' => 'E-mail ou senha incorretos.',
       'user_already_exists' ||
       'email_exists' => 'Já existe uma conta com esse e-mail.',
+      'otp_expired' => 'Este link já foi usado ou venceu. Peça um novo.',
       'weak_password' => 'A senha precisa ter pelo menos 8 caracteres.',
       'same_password' => 'A nova senha precisa ser diferente da atual.',
       'email_address_invalid' ||

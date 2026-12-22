@@ -10,17 +10,45 @@ abstract interface class AuthRepository {
 
   Future<void> signIn({required String email, required String password});
 
-  Future<void> signUp({
+  /// True when the account only works after confirming the e-mail.
+  /// [from] is the page to open after confirming (e.g. an invite).
+  Future<bool> signUp({
     required String name,
     required String email,
     required String password,
+    String? from,
   });
+
+  Future<void> resendConfirmation(String email, {String? from});
+
+  /// Uses the link of an e-mail. False when it still doesn't log in
+  /// (changing the e-mail needs both addresses to confirm).
+  Future<bool> useEmailLink(EmailLinkType type, String tokenHash);
 
   Future<void> sendPasswordReset(String email);
 
   Future<void> updatePassword(String newPassword);
 
   Future<void> signOut();
+}
+
+/// Links sent by e-mail (see tool/build_emails.dart).
+enum EmailLinkType {
+  confirm('email'),
+  recovery('recovery'),
+  invite('invite'),
+  emailChange('email_change');
+
+  const EmailLinkType(this.code);
+
+  final String code;
+
+  static EmailLinkType? fromCode(String? code) {
+    for (final type in values) {
+      if (type.code == code) return type;
+    }
+    return null;
+  }
 }
 
 class AuthChange {

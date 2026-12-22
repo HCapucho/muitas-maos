@@ -31,18 +31,48 @@ class SupabaseAuthRepository implements AuthRepository {
       );
 
   @override
-  Future<void> signUp({
+  Future<bool> signUp({
     required String name,
     required String email,
     required String password,
-  }) => guardSupabase(
-    () => _auth.signUp(
+    String? from,
+  }) => guardSupabase(() async {
+    final response = await _auth.signUp(
       email: email.trim(),
       password: password,
       // Read by the database to fill tbl_usuarios.nm_usuario.
       data: {'nm_usuario': name.trim()},
-    ),
-  );
+      emailRedirectTo: _pageUrl(from),
+    );
+    return response.session == null;
+  });
+
+  @override
+  Future<void> resendConfirmation(String email, {String? from}) =>
+      guardSupabase(
+        () => _auth.resend(
+          email: email.trim(),
+          type: OtpType.signup,
+          emailRedirectTo: _pageUrl(from),
+        ),
+      );
+
+  @override
+  Future<bool> useEmailLink(EmailLinkType type, String tokenHash) =>
+      guardSupabase(() async {
+        final response = await _auth.verifyOTP(
+          tokenHash: tokenHash,
+          type: switch (type) {
+            EmailLinkType.confirm => OtpType.email,
+            EmailLinkType.recovery => OtpType.recovery,
+            EmailLinkType.invite => OtpType.invite,
+            EmailLinkType.emailChange => OtpType.emailChange,
+          },
+        );
+        return response.session != null;
+      });
+
+  static String _pageUrl(String? path) => '${AppLinks.origin}${path ?? '/'}';
 
   @override
   Future<void> sendPasswordReset(String email) => guardSupabase(

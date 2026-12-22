@@ -126,6 +126,25 @@ fvm dart pub global run flutter_launcher_icons
 fvm dart run flutter_native_splash:create
 ```
 
+### E-mails
+
+Os e-mails do login (confirmar conta, nova senha, avisos de troca) saem de um layout só, em
+`app/tool/build_emails.dart`. Depois de mudar um texto, dentro de `app/`:
+
+```bash
+fvm dart run tool/build_emails.dart
+```
+
+O logo deles é `app/web/email/logo.png`, gerado junto com os ícones. Os links abrem `/confirmar` no app, que espera um
+toque antes de usar o link: assim ele funciona em outro aparelho e não é gasto por antivírus de e-mail.
+
+O envio usa o [Resend](https://resend.com) por SMTP, configurado no painel do Supabase (Authentication > Emails > SMTP
+Settings). Com o SMTP ligado, os modelos e assuntos são publicados com:
+
+```bash
+supabase config push
+```
+
 ### Padrões do código
 
 - Código em inglês. Textos que o usuário lê, em português.

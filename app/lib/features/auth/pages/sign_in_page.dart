@@ -8,6 +8,7 @@ import '../../../core/widgets/submit_button.dart';
 import '../cubit/auth_form_cubit.dart';
 import '../data/auth_repository.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/check_email.dart';
 import '../widgets/password_field.dart';
 
 class SignInPage extends StatelessWidget {
@@ -98,6 +99,8 @@ class _SignInViewState extends State<_SignInView> {
                   children: [
                     if (state.errorMessage != null) ...[
                       FormError(state.errorMessage!),
+                      if (state.needsEmailConfirmation)
+                        ResendConfirmation(email: _email.text, from: from),
                       const SizedBox(height: 16),
                     ],
                     SubmitButton(

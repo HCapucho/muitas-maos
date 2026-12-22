@@ -38,11 +38,34 @@ class DemoAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signUp({
+  Future<bool> signUp({
     required String name,
     required String email,
     required String password,
-  }) => _logIn();
+    String? from,
+  }) async {
+    await Future<void>.delayed(_delay);
+    return true;
+  }
+
+  @override
+  Future<void> resendConfirmation(String email, {String? from}) =>
+      Future.delayed(_delay);
+
+  @override
+  Future<bool> useEmailLink(EmailLinkType type, String tokenHash) async {
+    await Future<void>.delayed(_delay);
+    if (tokenHash == 'vencido') {
+      throw const AppException(
+        'Este link já foi usado ou venceu. Peça um novo.',
+      );
+    }
+    currentUser = _me;
+    _changes.add(
+      AuthChange(user: _me, isPasswordRecovery: type == EmailLinkType.recovery),
+    );
+    return true;
+  }
 
   @override
   Future<void> sendPasswordReset(String email) => Future.delayed(_delay);

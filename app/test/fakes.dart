@@ -34,11 +34,26 @@ class FakeAuthRepository implements AuthRepository {
       _maybeFail();
 
   @override
-  Future<void> signUp({
+  Future<bool> signUp({
     required String name,
     required String email,
     required String password,
-  }) => _maybeFail();
+    String? from,
+  }) async {
+    await _maybeFail();
+    return signUpNeedsConfirmation;
+  }
+
+  bool signUpNeedsConfirmation = false;
+
+  @override
+  Future<void> resendConfirmation(String email, {String? from}) => _maybeFail();
+
+  @override
+  Future<bool> useEmailLink(EmailLinkType type, String tokenHash) async {
+    await _maybeFail();
+    return true;
+  }
 
   @override
   Future<void> sendPasswordReset(String email) => _maybeFail();

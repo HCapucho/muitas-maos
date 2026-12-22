@@ -7,3 +7,9 @@ class AppException implements Exception {
   @override
   String toString() => message;
 }
+
+/// The account exists, but the e-mail was not confirmed yet.
+class EmailNotConfirmedException extends AppException {
+  const EmailNotConfirmedException()
+    : super('Falta confirmar seu e-mail. Abra o link que enviamos para você.');
+}

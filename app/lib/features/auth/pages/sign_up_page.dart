@@ -2,12 +2,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/state/submit_status.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/form_error.dart';
 import '../../../core/widgets/submit_button.dart';
 import '../cubit/auth_form_cubit.dart';
 import '../data/auth_repository.dart';
 import '../widgets/auth_scaffold.dart';
+import '../widgets/check_email.dart';
 import '../widgets/password_field.dart';
 
 class SignUpPage extends StatelessWidget {
@@ -53,12 +55,20 @@ class _SignUpViewState extends State<_SignUpView> {
       name: _name.text,
       email: _email.text,
       password: _password.text,
+      from: widget.from,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final from = widget.from;
+    if (context.select(
+      (AuthFormCubit cubit) =>
+          cubit.state.status == SubmitStatus.success &&
+          cubit.state.needsEmailConfirmation,
+    )) {
+      return CheckEmail(email: _email.text.trim(), from: from);
+    }
     return AuthScaffold(
       title: 'Criar conta',
       subtitle: 'Seu nome aparece para quem cuida junto com você.',
